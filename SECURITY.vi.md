@@ -16,7 +16,7 @@ Với lỗi thông thường không nhạy cảm, dùng [biểu mẫu song ngữ
 
 ## Ranh giới
 
-Tiện ích không tải dữ liệu thu được lên máy chủ hoặc dùng thông tin xác thực API AI. Sản phẩm dùng truy cập tab được kích hoạt thay cho quyền host diện rộng và không yêu cầu âm thanh trong luồng video tab tùy chọn. Điều này giảm một số nguy cơ, không loại bỏ rủi ro từ thiết bị, trình duyệt, trang họp hoặc việc chia sẻ bản xuất.
+Tiện ích không tải dữ liệu thu được lên máy chủ hoặc dùng thông tin xác thực API AI. Mặc định, MeetScribe dùng quyền tạm thời khi bạn bấm biểu tượng. Tự mở cần quyền tùy chọn cho nền tảng bạn chọn. Tiện ích không yêu cầu âm thanh trong luồng video tab tùy chọn. Điều này giảm một số nguy cơ, không loại bỏ rủi ro từ thiết bị, trình duyệt, trang họp hoặc việc chia sẻ bản xuất.
 
 Shadow DOM cách ly kiểu hiển thị, không phải ranh giới bảo mật chống lại trang họp. Caption đến từ DOM và không phải bằng chứng được xác thực. Bản dự phòng là dữ liệu trình duyệt cục bộ, không phải kho mã hóa cấp ứng dụng. Thư mục người dùng chọn có thể được đồng bộ đám mây. Xem hướng dẫn riêng tư về luồng toàn tab trong RAM, khung so sánh được giữ và hành vi xóa.
 

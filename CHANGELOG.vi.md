@@ -2,6 +2,28 @@
 
 [English](CHANGELOG.md) · [README](README.vi.md)
 
+## 1.9.0 — 2026-12-19
+
+- Thêm **Tự ghi khi phụ đề có nội dung** cho các nền tảng được chọn trong **Tự mở khi vào họp**. Nếu đã bật tự mở từ bản 1.8, hãy bật thêm tùy chọn tự ghi rồi lưu.
+- Tiếp tục chờ khi chưa có phụ đề. Giữ câu đầu trong lúc tạo phiên. Nếu có nhiều vùng, chọn đúng vùng để bắt đầu. **Dừng và lưu** ngăn tự ghi lại cho đến khi tải lại trang.
+- Bỏ qua thông báo lưu của phiên cũ khi chuyển sang cuộc họp mới trong cùng tab.
+
+## 1.8.0 — 2026-12-19
+
+- Thêm **Tự mở khi vào họp** trong Cài đặt. Chọn riêng Google Meet, Zoom web hoặc Microsoft Teams web và cấp quyền cho trang đã chọn. Mặc định cả ba đều tắt.
+- Tự hiện thanh công cụ và tìm phụ đề trên trang họp được nhận diện. Người dùng vẫn bấm **Bắt đầu ghi** để ghi phụ đề.
+
+## 1.7.0 — 2026-12-19
+
+- Tự tìm và viền xanh vùng phụ đề khi mở MeetScribe. Nếu không thấy phụ đề hoặc có nhiều vùng tương tự, thanh công cụ hướng dẫn bật CC và chọn vùng.
+- Giữ vùng đã chọn thủ công khi còn hiển thị. Chỉ bắt đầu ghi sau khi người dùng bấm **Bắt đầu ghi**.
+
+## 1.6.1 — 2026-12-19
+
+- Rút ngắn thời gian so sánh ảnh khi có nhiều slide, dùng lại vùng vẽ ảnh thu nhỏ và mã hóa PNG bất đồng bộ.
+- Giải phóng luồng hình ảnh khi hủy hoặc gặp lỗi và tránh lặp phụ đề khi thử lưu lại.
+- Giảm số lần tìm phụ đề và cập nhật thanh công cụ. Giới hạn dữ liệu giữ trong bộ nhớ khi xem trước và xuất tệp, giữ tệp đánh dấu hoàn tất ở cuối.
+
 ## 1.6.0 — 2026-11-16
 
 - Thêm ghi caption Microsoft Teams web trên teams.microsoft.com, teams.cloud.microsoft và teams.live.com, kiểm tra tên miền chính xác.

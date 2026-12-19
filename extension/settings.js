@@ -9,6 +9,7 @@ import {
   resetSettings
 } from './settings.mjs';
 
+import {allowedPlatforms,saveWithAccess} from './auto-open.mjs';
 import { decorateIcons } from './ui-icons.mjs';
 decorateIcons();
 const $ = id => document.getElementById(id);
@@ -39,6 +40,8 @@ watchLanguage(language => {
 let saving = false;
 function formValues() {
   return {
+    autoRecord: $('autoRecord').checked,
+    autoOpen: [...document.querySelectorAll('input[name="autoOpen"]:checked')].map(input=>input.value),
     opacity: Number($('opacityInput').value),
     fontSize: Number($('fontSizeInput').value),
     destination: document.querySelector('input[name="destination"]:checked')?.value || 'downloads',
@@ -46,7 +49,7 @@ function formValues() {
   };
 }
 function hasPendingChanges() {
-  return Object.entries(formValues()).some(([key, value]) => value !== currentSettings[key]);
+  return Object.entries(formValues()).some(([key, value]) => key==='autoOpen' ? value.join()!==currentSettings.autoOpen.join() : value!==currentSettings[key]);
 }
 function setFormState(state) {
   $('settingsForm').dataset.state = state;
@@ -94,6 +97,8 @@ function updatePreview(opacity, fontSize) {
 
 function syncForm(settings) {
   currentSettings = { ...settings };
+  $('autoRecord').checked = settings.autoRecord;
+  for (const input of document.querySelectorAll('input[name="autoOpen"]')) input.checked = settings.autoOpen.includes(input.value);
   $('languageInput').value = settings.language;
   refreshLanguage(settings.language);
   $('opacityInput').value = settings.opacity;
@@ -111,6 +116,7 @@ function syncForm(settings) {
 async function init() {
   try {
     const loaded = await getSettings();
+    loaded.autoOpen = await allowedPlatforms(globalThis.chrome?.permissions,loaded.autoOpen);
     syncForm(loaded);
 
     // If destination module is available (Task 2), check directory handle status
@@ -174,7 +180,12 @@ async function init() {
     const patch = formValues();
     setSaving(true);
     try {
-      const updated = await saveSettings(patch);
+      const updated = await saveWithAccess(globalThis.chrome?.permissions,currentSettings.autoOpen,patch.autoOpen,()=>saveSettings(patch));
+      if (!updated) {
+        setFormState('error');
+        showBanner('ui.autoOpenDenied', {}, 'error');
+        return;
+      }
       syncForm(updated);
       setFormState('saved');
       showBanner('ui.saved');
@@ -190,7 +201,7 @@ async function init() {
     if (saving) return;
     setSaving(true);
     try {
-      const defaults = await resetSettings();
+      const defaults = await saveWithAccess(globalThis.chrome?.permissions,currentSettings.autoOpen,[],()=>resetSettings());
       syncForm(defaults);
       setFormState('saved');
       showBanner('ui.resetDone');

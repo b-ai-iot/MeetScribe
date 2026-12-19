@@ -2,6 +2,7 @@
 import './captions.js';
 
 export const {
+  hasCaptionContent,
   findCaptionContainer,
   rankCaptionCandidates,
   isExclusionElement,

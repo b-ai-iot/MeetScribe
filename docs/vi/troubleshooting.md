@@ -8,7 +8,7 @@ Tài liệu này cung cấp hướng dẫn chẩn đoán và khắc phục các 
 
 ## 1. Nhận diện phụ đề & Nền tảng họp
 
-### Vấn đề: Thanh nổi báo "Bật phụ đề cuộc họp, kiểm tra vùng caption rồi bắt đầu" và không ghi
+### Thanh nổi báo “Bật phụ đề (CC)” hoặc “Có nhiều vùng”
 - **Nguyên nhân:** Tính năng phụ đề trực tiếp của Google Meet hoặc Zoom chưa được bật, hoặc nền tảng họp đã thay đổi cấu trúc thẻ chứa phụ đề trong DOM.
 - **Cách khắc phục:**
   1. Đảm bảo đã bật phụ đề trực tiếp trong giao diện cuộc họp:

@@ -12,20 +12,43 @@ function hash(frame) {
  }
  return out;
 }
+// No temporary arrays in the pixel loop. Alpha is intentionally ignored.
+function deltaRGB(a,b,i) {
+ return Math.max(Math.abs(a[i]-b[i]),Math.abs(a[i+1]-b[i+1]),Math.abs(a[i+2]-b[i+2]));
+}
+const duplicateRatio=.01;
+
+// Older frames only contribute a duplicate reference. Once the threshold is
+// exceeded, neither a tile score nor a perceptual hash can change the result.
+function couldMatch(a,b,important) {
+ if(a.width!==b.width || a.height!==b.height) throw Error('Frame sizes differ');
+ const pixels=a.width*a.height;
+ let changed=0;
+ for(let i=0;i<pixels*4;i+=4) {
+  const delta=deltaRGB(a.data,b.data,i);
+  if(important && delta) return false;
+  if(delta>=24 && ++changed/pixels>duplicateRatio) return false;
+ }
+ return true;
+}
 export function compare(a,b) {
  if(a.width!==b.width || a.height!==b.height) throw Error('Frame sizes differ');
  const tiles=new Uint32Array(64), totals=new Uint32Array(64);
  let changed=0, exact=true;
- for(let y=0;y<a.height;y++) for(let x=0;x<a.width;x++) {
-  const i=(y*a.width+x)*4, tile=Math.floor(y*8/a.height)*8+Math.floor(x*8/a.width);
-  const delta=Math.max(...[0,1,2].map(c=>Math.abs(a.data[i+c]-b.data[i+c])));
-  if(delta) exact=false;
-  totals[tile]++; if(delta>=24){changed++;tiles[tile]++;}
+ for(let y=0;y<a.height;y++) {
+  const row=Math.floor(y*8/a.height)*8;
+  for(let x=0;x<a.width;x++) {
+   const i=(y*a.width+x)*4, tile=row+Math.floor(x*8/a.width);
+   const delta=deltaRGB(a.data,b.data,i);
+   if(delta) exact=false;
+   totals[tile]++; if(delta>=24){changed++;tiles[tile]++;}
+  }
  }
- const xor=hash(a)^hash(b);
+ let maxTileRatio=0;
+ for(let i=0;i<64;i++) if(totals[i]) maxTileRatio=Math.max(maxTileRatio,tiles[i]/totals[i]);
+ const xor=exact?0n:hash(a)^hash(b);
  return {hashDistance:[...xor.toString(2)].filter(c=>c==='1').length,
-  changedRatio:changed/(a.width*a.height),
-  maxTileRatio:Math.max(...Array.from(tiles,(n,i)=>n/totals[i])),exact};
+  changedRatio:changed/(a.width*a.height),maxTileRatio,exact};
 }
 export function decide(frame,{now,saved=[],share=true,important=false,usedBytes=0,
  maxImages=120,maxPerHour=30,maxBytes=100*1024*1024}={}) {
@@ -33,9 +56,10 @@ export function decide(frame,{now,saved=[],share=true,important=false,usedBytes=
  let latest;
  for(let i=saved.length-1;i>=0;i--) {
   const old=saved[i]; if(old.frame.key!==frame.key) continue;
+  if(i!==saved.length-1 && !couldMatch(frame,old.frame,important)) continue;
   const m=compare(frame,old.frame);
   if(i===saved.length-1) latest=m;
-  if(m.exact || (!important && m.hashDistance<=6 && m.changedRatio<=.01 && m.maxTileRatio<=.10))
+  if(m.exact || (!important && m.hashDistance<=6 && m.changedRatio<=duplicateRatio && m.maxTileRatio<=.10))
    return {status:'duplicate',reference:old.id,metrics:m};
  }
  if(latest && !important && latest.changedRatio<.03 && latest.maxTileRatio<.25)

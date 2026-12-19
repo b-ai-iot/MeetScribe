@@ -1,5 +1,11 @@
 (()=>{globalThis.__meetScribeI18n.registerMessages({
   "vi": {
+    "ui.autoOpenTitle": "Tự mở khi vào họp",
+    "ui.autoOpenDesc": "Chọn nền tảng để MeetScribe tự mở và tìm phụ đề khi vào họp.",
+    "ui.autoRecord": "Tự ghi khi phụ đề có nội dung",
+    "ui.autoRecordDesc": "Chỉ áp dụng cho các nền tảng đã chọn. Khi bạn bấm Dừng và lưu, MeetScribe sẽ không tự ghi lại trên trang này cho đến khi tải lại.",
+    "ui.autoOpenNote": "Tải lại tab họp đang mở để áp dụng. Để chụp vùng chia sẻ, hãy bấm biểu tượng MeetScribe trên Chrome trước.",
+    "ui.autoOpenDenied": "Chưa được cấp quyền truy cập trang. Hãy cấp quyền hoặc bỏ chọn nền tảng mới rồi lưu lại.",
     "ui.quickStart": "Bắt đầu một phiên họp",
     "ui.settingsUnsaved": "Bạn có thay đổi chưa lưu.",
     "ui.settingsReady": "Các thay đổi được áp dụng khi lưu.",
@@ -53,7 +59,7 @@
     "ui.sessionsSaved": "phiên đã lưu cục bộ",
     "ui.guideOne": "Mở Google Meet, Zoom web hoặc Microsoft Teams web và bật phụ đề.",
     "ui.guideTwo": "Bấm biểu tượng MeetScribe trên Chrome.",
-    "ui.guideThree": "Bắt đầu ghi từ thanh điều khiển nổi.",
+    "ui.guideThree": "Kiểm tra trạng thái Đang ghi hoặc bấm Bắt đầu ghi nếu dùng thủ công.",
     "ui.sessionsHeading": "Thư viện phiên họp",
     "ui.refresh": "Làm mới",
     "ui.searchPlaceholder": "Tìm theo tên cuộc họp hoặc ngày (YYYY-MM-DD)…",
@@ -172,6 +178,12 @@
     "ui.captionImageCounts": "{count} caption · {images} ảnh"
   },
   "en": {
+    "ui.autoOpenTitle": "Open automatically in meetings",
+    "ui.autoOpenDesc": "Select platforms to open MeetScribe and look for captions on meeting pages.",
+    "ui.autoRecord": "Start recording when captions contain text",
+    "ui.autoRecordDesc": "Applies only to selected platforms. Stop and save prevents automatic restarts on this page until you reload it.",
+    "ui.autoOpenNote": "Reload open meeting tabs to apply. To capture a shared region, first click the MeetScribe icon in Chrome.",
+    "ui.autoOpenDenied": "Site access was not granted. Allow access or uncheck the new platforms and save again.",
     "ui.quickStart": "Start a meeting session",
     "ui.settingsUnsaved": "You have unsaved changes.",
     "ui.settingsReady": "Changes take effect when you save.",
@@ -225,7 +237,7 @@
     "ui.sessionsSaved": "sessions saved locally",
     "ui.guideOne": "Open Google Meet, Zoom web or Microsoft Teams web and enable captions.",
     "ui.guideTwo": "Click the MeetScribe icon in Chrome.",
-    "ui.guideThree": "Start recording from the floating toolbar.",
+    "ui.guideThree": "Look for Recording or press Start recording in manual mode.",
     "ui.sessionsHeading": "Session library",
     "ui.refresh": "Refresh",
     "ui.searchPlaceholder": "Search by meeting name or date (YYYY-MM-DD)…",

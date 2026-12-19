@@ -8,7 +8,7 @@ MeetScribe 1.6.0 adds Teams web support in desktop Chrome. It reads the captions
 
 1. Open Teams at `https://teams.microsoft.com`, `https://teams.cloud.microsoft` or `https://teams.live.com` in Chrome, then join the meeting using the browser.
 2. In the meeting controls, open **More → Language and speech → Show live captions**, or **Turn on live captions**. Labels vary by Teams version and language. Select the spoken language in Teams.
-3. Click the pinned MeetScribe extension icon, expand the floating capsule, then choose **Start recording**.
+3. If automatic opening and recording are enabled for Teams, check for **Recording** once captions appear. In manual mode, click the pinned MeetScribe icon, expand the toolbar and select **Start recording**.
 4. MeetScribe looks for the complete Teams caption renderer. If no caption widget is found, use **Caption region** and select the visible caption area. Include the speaker name when available; avoid chat and participant panels.
 5. If presentation images are needed, choose **Share region** and select the slide area. Use **Mark** for important moments. Images are sampled and deduplicated, so fast slides can be missed.
 6. Choose **Stop and save**, check the session in **Library**, then download a ZIP. The session metadata records `platform: "teams"`; caption text and observed timestamps retain the existing format.

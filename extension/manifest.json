@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extensionName__",
-  "version": "1.6.0",
+  "version": "1.9.0",
   "minimum_chrome_version": "116",
   "description": "__MSG_extensionDescription__",
   "permissions": [
@@ -13,6 +13,14 @@
     "alarms",
     "unlimitedStorage",
     "storage"
+  ],
+  "optional_host_permissions": [
+    "https://meet.google.com/*",
+    "https://*.zoom.us/*",
+    "https://*.zoom.com/*",
+    "https://teams.microsoft.com/*",
+    "https://teams.cloud.microsoft/*",
+    "https://teams.live.com/*"
   ],
   "options_ui": {
     "page": "settings.html",

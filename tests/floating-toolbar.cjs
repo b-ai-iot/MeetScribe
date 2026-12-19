@@ -4,9 +4,9 @@ const fs=require('node:fs/promises'),path=require('node:path'),assert=require('n
 const extension=path.resolve(__dirname,'../extension');
 const cases=[];const check=(name,run)=>cases.push({name,run});
 let browser,css;
-async function fixture(preferences={},viewport={width:1440,height:900}){
+async function fixture(preferences={},viewport={width:1440,height:900},body){
  const page=await browser.newPage({viewport});
- await page.setContent('<html><title>Meet - Weekly planning</title><body><div aria-label="Captions" id="caps" style="position:fixed;left:10px;bottom:15px;width:220px;height:70px">Alice: first caption</div></body></html>');
+ await page.setContent('<html><title>Meet - Weekly planning</title><body>'+(body??'<div aria-label="Captions" id="caps" style="position:fixed;left:10px;bottom:15px;width:220px;height:70px">Alice: first caption</div>')+'</body></html>');
  await page.evaluate(preferences=>{
   window.handlers=[];window.storageHandlers=[];window.saved=preferences;window.persisted=[];window.commandLog=[];
   window.windowListeners=new Map();
@@ -38,6 +38,81 @@ async function fit(page){
  const boxes=await read(page,host=>['compact','expanded','launcherStatus'].map(id=>{const el=host.shadowRoot.getElementById(id);if(!el||el.hidden)return null;const r=el.getBoundingClientRect();return {id,x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height};}).filter(Boolean));
  const v=page.viewportSize();for(const b of boxes){assert.ok(b.x>=7&&b.y>=7&&b.right<=v.width-7&&b.bottom<=v.height-7,`${b.id} outside viewport: ${JSON.stringify(b)}`);}
 }
+check('caption preview highlights the detected region on mount and rechecks on reopen',async()=>{
+ const p=await fixture();try{
+  assert.equal(await el(p,'compactText').textContent(),'Đã thấy phụ đề');
+  const outline=p.locator('.meetscribe-caption-highlight');
+  assert.deepEqual(await outline.boundingBox(),await p.locator('#caps').boundingBox());
+  assert.equal(await outline.evaluate(node=>getComputedStyle(node).pointerEvents),'none');
+  assert.deepEqual(await p.evaluate(()=>commandLog),[]);
+  await p.evaluate(()=>{
+   const old=document.querySelector('#caps'),next=old.cloneNode(true);
+   next.style.left='320px';old.replaceWith(next);
+   return cmd('mount');
+  });
+  assert.equal(await outline.count(),1);
+  assert.deepEqual(await outline.boundingBox(),await p.locator('#caps').boundingBox());
+  await open(p);await el(p,'start').click();
+  await el(p,'stop').waitFor();
+  await p.evaluate(()=>cmd('mount'));
+  await p.locator('#caps').evaluate(n=>n.textContent='After reopening');
+  await el(p,'stop').click();
+  await p.waitForFunction(()=>persisted.length===2);
+  assert.deepEqual(await p.evaluate(()=>persisted.map(e=>e.text)),['Alice: first caption','After reopening']);
+  assert.equal(await p.evaluate(()=>commandLog.filter(t=>t==='start').length),1);
+ }finally{await p.close();}
+});
+check('caption preview prompts for CC, leaves meeting controls clickable and finds late captions',async()=>{
+ const p=await fixture({},undefined,'<div id="cc" role="button" aria-label="Captions">CC</div><div role="log" aria-label="Chat">Private chat</div><div aria-live="polite">Meeting notice</div>');
+ try{
+  assert.equal(await el(p,'compactText').textContent(),'Bật phụ đề (CC)');
+  assert.equal(await el(p,'captionHint').isVisible(),true);
+  await open(p);
+  assert.match(await el(p,'message').textContent(),/Bật phụ đề.*Vùng caption/);
+  await el(p,'start').click();
+  assert.equal(await el(p,'caption').isVisible(),true);
+  assert.deepEqual(await p.evaluate(()=>commandLog),[]);
+  await p.evaluate(()=>{
+   setPreferences({meetscribe_setting_language:'en'});
+   document.querySelector('#cc').onclick=()=>{
+    const node=document.createElement('div');node.id='actual';node.setAttribute('aria-label','Captions');
+    node.textContent='First visible line';document.body.append(node);
+   };
+  });
+  assert.match(await el(p,'message').textContent(),/Turn on captions.*Caption region/);
+  await p.locator('#cc').click();
+  await p.waitForFunction(()=>document.querySelector('meetscribe-toolbar').shadowRoot.getElementById('status').textContent==='Captions found',null,{timeout:6000});
+  assert.equal(await el(p,'captionHint').isVisible(),false);
+  assert.deepEqual(await p.evaluate(()=>commandLog),[]);
+  await el(p,'start').click();await el(p,'stop').click();
+  assert.deepEqual(await p.evaluate(()=>persisted.map(e=>e.text)),['First visible line']);
+ }finally{await p.close();}
+});
+check('caption preview never guesses between regions and respects a manual selection',async()=>{
+ const p=await fixture({},undefined,'<div aria-label="Captions">First</div><div id="other" aria-label="Phụ đề">Chosen</div>');
+ try{
+  assert.equal(await el(p,'compactText').textContent(),'Có nhiều vùng');
+  assert.equal(await p.locator('.meetscribe-caption-highlight').count(),0);
+  await open(p);await el(p,'start').click();
+  assert.deepEqual(await p.evaluate(()=>commandLog),[]);
+  await el(p,'caption').click();await p.locator('#other').hover();await p.locator('#other').click();
+  await p.evaluate(()=>cmd('mount'));
+  assert.equal(await el(p,'status').textContent(),'Đã chọn vùng');
+  await el(p,'start').click();await el(p,'stop').click();
+  assert.deepEqual(await p.evaluate(()=>persisted.map(e=>e.text)),['Chosen']);
+ }finally{await p.close();}
+});
+check('caption preview stays above the launcher after a font change',async()=>{
+ const p=await fixture({}, {width:1280,height:800}, '<div>Waiting for CC</div>');
+ try{
+  await open(p);
+  await read(p,host=>host.style.setProperty('--font-size','18px'));
+  await el(p,'details').locator('summary').click({timeout:4000});
+  const panel=await el(p,'expanded').boundingBox(),launcher=await el(p,'compact').boundingBox();
+  assert.ok(panel.y+panel.height<=launcher.y-7);
+  assert.equal(await el(p,'resetPosition').isVisible(),true);
+ }finally{await p.close();}
+});
 check('fresh install has one connected status capsule; open keeps it visible and Escape restores focus',async()=>{
  const p=await fixture();try{
   assert.equal(await el(p,'expanded').isVisible(),false,'fresh install must start compact');

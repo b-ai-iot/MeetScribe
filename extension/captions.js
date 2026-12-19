@@ -109,8 +109,8 @@
       return true;
     }
 
-    // Meeting controls / action toolbar
-    if (el.closest?.('[role="toolbar"], [role="navigation"]')) {
+    // A CC toggle can have the same accessible name as the caption region.
+    if (el.closest?.('button, [role="button"], [role="switch"], [role="menuitem"], [role="toolbar"], [role="navigation"]')) {
       return true;
     }
 
@@ -156,37 +156,37 @@
     return true;
   }
 
+  // Keep simple selectors on Chromium's fast path. Share a shortlist
+  // for rules with the same role or live region, then measure each matching
+  // element only once, even when it matches several platform selectors.
+  const shortlists = ['[role="region"]', '[role="log"]', '[aria-live="polite"]'];
+  const queries = CANDIDATE_SELECTORS.map(rule => ({
+    rule, selector: shortlists.find(prefix => rule.sel.includes(prefix)) || rule.sel
+  }));
+
   function rankCaptionCandidates(root) {
     const doc = root?.querySelectorAll ? root : (root?.ownerDocument || global.document);
-    if (!doc || typeof doc.querySelectorAll !== 'function') return [];
-
-    const candidatesMap = new Map();
-
-    for (const rule of CANDIDATE_SELECTORS) {
-      let elements = [];
-      try {
-        elements = [...doc.querySelectorAll(rule.sel)];
-      } catch {}
-
-      for (const el of elements) {
-        if (isExclusionElement(el)) continue;
-        if (!isElementVisible(el)) continue;
-
-        const existing = candidatesMap.get(el);
-        if (!existing || rule.score > existing.score) {
-          candidatesMap.set(el, {
-            element: el,
-            score: rule.score,
-            confidence: rule.confidence,
-            platform: rule.platform,
-            reason: `Matched selector: ${rule.sel} (${rule.confidence})`
-          });
-        }
+    if (!doc?.querySelectorAll) return [];
+    const pools = new Map(), matches = new Map();
+    for (const {rule, selector} of queries) {
+      if (!pools.has(selector)) pools.set(selector, doc.querySelectorAll(selector));
+      for (const el of pools.get(selector)) {
+        if (matches.get(el)?.score >= rule.score) continue;
+        if (selector === rule.sel || el.matches(rule.sel)) matches.set(el, rule);
       }
     }
-
-    const sorted = [...candidatesMap.values()].sort((a, b) => b.score - a.score);
-    return sorted;
+    const candidates = [];
+    for (const [el, rule] of matches) {
+      if (isExclusionElement(el) || !isElementVisible(el)) continue;
+      candidates.push({
+        element: el,
+        score: rule.score,
+        confidence: rule.confidence,
+        platform: rule.platform,
+        reason: `Matched selector: ${rule.sel} (${rule.confidence})`
+      });
+    }
+    return candidates.sort((a, b) => b.score - a.score);
   }
 
   // Groups candidates into widgets by hierarchical containment (parent contains child)
@@ -346,7 +346,9 @@
       if (doc && typeof doc.createElement === 'function' && typeof el.getBoundingClientRect === 'function') {
         const rect = el.getBoundingClientRect();
         overlay = doc.createElement('div');
-        overlay.style.cssText = `position:fixed;left:${rect.left || 0}px;top:${rect.top || 0}px;width:${rect.width || 0}px;height:${rect.height || 0}px;z-index:2147483640;pointer-events:none;border:3px solid #59e2c0;box-shadow:0 0 16px rgba(89,226,192,0.6);border-radius:6px;transition:opacity 0.3s ease;`;
+        overlay.className = 'meetscribe-caption-highlight';
+        overlay.setAttribute?.('aria-hidden', 'true');
+        overlay.style.cssText = `position:fixed;left:${rect.left || 0}px;top:${rect.top || 0}px;width:${rect.width || 0}px;height:${rect.height || 0}px;z-index:2147483640;pointer-events:none;box-sizing:border-box;border:3px solid #59e2c0;box-shadow:0 0 16px rgba(89,226,192,0.6);border-radius:6px;transition:opacity 0.3s ease;`;
         const container = doc.body || doc.documentElement;
         if (container && typeof container.appendChild === 'function') {
           container.appendChild(overlay);
@@ -370,7 +372,16 @@
     return cleanup;
   }
 
+  // A visible CC widget can contain controls or a waiting message before
+  // anyone speaks. Use rendered text only, so hidden nodes cannot trigger it.
+  function hasCaptionContent(text) {
+    if (!text || !/[\p{L}\p{N}]/u.test(text)) return false;
+    const placeholder = /^(?:cc|(?:live |closed )?captions?(?: are (?:on|off)| (?:enabled|disabled))?|(?:live )?transcript|(?:turn on|turn off|show|hide) (?:live )?captions|waiting for (?:captions|someone to speak|speech)|(?:live )?captions will appear here(?: when someone speaks)?|(?:bật |tắt |hiện |ẩn |đã bật |đã tắt )?phụ đề(?: trực tiếp)?|(?:đang )?chờ (?:phụ đề|người nói|có người nói)|phụ đề sẽ xuất hiện ở đây)[.…\s]*$/i;
+    return text.split(/\r?\n/).some(line => /[\p{L}\p{N}]/u.test(line) && !placeholder.test(line.trim()));
+  }
+
   const api = {
+    hasCaptionContent,
     findCaptionContainer,
     rankCaptionCandidates,
     isExclusionElement,

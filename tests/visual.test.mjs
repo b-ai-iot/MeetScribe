@@ -57,3 +57,31 @@ test('small stable changes require a second sample; moving content resets',()=>{
  assert.equal(gate.observe(frame(0),30000),false);
  gate.reset();assert.equal(gate.observe(a,45000),false);
 });
+
+test('history shortcut keeps exact marks and inclusive one-percent duplicates',()=>{
+ const original=frame(100), changed=frame(100);
+ // Keep a clear horizontal luminance gradient so the hash remains stable.
+ for(let i=0;i<320*180;i++) original.data[i*4]=changed.data[i*4]=Math.floor((i%320)/2);
+ // Change exactly 1% of pixels, uniformly spread across tiles and hash cells.
+ for(let i=0;i<320*180;i+=100) changed.data[i*4]+=24;
+ const saved=[{...entry,frame:original},{...entry,id:'other',frame:frame(0)}];
+ const candidate=decide(changed,opts({saved,now:60000}));
+ assert.equal(candidate.metrics.changedRatio,.01);
+ assert.equal(candidate.reference,entry.id);
+ assert.equal(decide(changed,opts({saved,important:true})).status,'save');
+ changed.data[4]+=24;
+ assert.equal(decide(changed,opts({saved,now:60000})).status,'save');
+ const alphaOnly={...original,data:original.data.slice()};alphaOnly.data[3]=0;
+ assert.equal(decide(alphaOnly,opts({saved,important:true})).reference,entry.id);
+});
+
+test('older frames with extensive changes stop comparing early',()=>{
+ const original=frame(0);
+ // Exceptions on late reads turn the performance bound into a deterministic check.
+ original.data=new Proxy(original.data,{get(target,key){
+  if(Number(key)>3000)throw Error('scanned a rejected historical slide');
+  return target[key];
+ }});
+ const saved=[{...entry,frame:original},{...entry,id:'different',frame:frame(50)}];
+ assert.equal(decide(frame(255),opts({saved,now:60000})).status,'save');
+});

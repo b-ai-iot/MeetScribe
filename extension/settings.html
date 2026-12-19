@@ -67,6 +67,21 @@
           </div>
         </div>
       </section>
+      <section class="preference-group auto-open" aria-labelledby="autoOpenTitle">
+        <h2 id="autoOpenTitle" data-icon="caption"><span data-i18n="ui.autoOpenTitle">Tự mở khi vào họp</span></h2>
+        <p class="desc" id="autoOpenDesc" data-i18n="ui.autoOpenDesc">Chọn nền tảng để MeetScribe tự mở và tìm phụ đề khi vào họp.</p>
+        <div class="auto-sites" role="group" aria-labelledby="autoOpenTitle" aria-describedby="autoOpenDesc">
+          <label class="radio-option"><input disabled type="checkbox" name="autoOpen" value="meet">Google Meet</label>
+          <label class="radio-option"><input disabled type="checkbox" name="autoOpen" value="zoom">Zoom</label>
+          <label class="radio-option"><input disabled type="checkbox" name="autoOpen" value="teams">Microsoft Teams</label>
+        </div>
+        <label class="radio-option auto-record">
+          <input disabled type="checkbox" id="autoRecord">
+          <span class="radio-info"><span class="radio-title" data-i18n="ui.autoRecord">Tự ghi khi phụ đề có nội dung</span>
+            <span class="radio-desc" data-i18n="ui.autoRecordDesc">Chỉ áp dụng cho các nền tảng đã chọn. Khi bạn bấm Dừng và lưu, MeetScribe sẽ không tự ghi lại trên trang này cho đến khi tải lại.</span></span>
+        </label>
+        <p class="desc auto-note" data-i18n="ui.autoOpenNote">Tải lại tab họp đang mở để áp dụng. Để chụp vùng chia sẻ, hãy bấm biểu tượng MeetScribe trên Chrome trước.</p>
+      </section>
       <section class="preference-group storage-group">
         <h2 data-icon="folder"><span data-i18n="ui.outputGroup">Vị trí lưu trữ dữ liệu</span></h2>
         <p class="desc" data-i18n="ui.storageDesc">Chọn nơi xuất các tệp caption, ảnh chụp và biên bản cuộc họp.</p>

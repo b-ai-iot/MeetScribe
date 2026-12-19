@@ -2,6 +2,28 @@
 
 [Tiếng Việt](CHANGELOG.vi.md) · [README](README.md)
 
+## 1.9.0 — 2026-12-19
+
+- Add **Start recording when captions contain text** for selected automatic meeting sites. Users who enabled toolbar opening in 1.8 must enable recording separately and save.
+- Wait for late captions and retain the first line during startup. If multiple regions match, select one to proceed. **Stop and save** prevents automatic restarts until the page reloads.
+- Ignore delayed export notifications from a previous meeting in the same tab.
+
+## 1.8.0 — 2026-12-19
+
+- Add **Open automatically in meetings** in Settings. Enable Google Meet, Zoom web or Microsoft Teams web independently and grant access to the selected sites. All three are off by default.
+- Open the toolbar and find captions on recognized meeting pages. Recording still requires **Start recording**.
+
+## 1.7.0 — 2026-12-19
+
+- Detect and outline the caption region on open. Prompt users to turn on captions and select a region if detection fails or multiple regions match.
+- Keep a visible manual selection across toolbar opens. Recording still requires **Start recording**.
+
+## 1.6.1 — 2026-12-19
+
+- Reduce image comparison work on long slide histories and reuse a thumbnail canvas. Encode selected PNGs asynchronously.
+- Release capture resources on cancellation or failure and avoid duplicate captions after retry.
+- Reduce repeated caption discovery and toolbar updates. Bound preview and export memory use while keeping the completion marker last.
+
 ## 1.6.0 — 2026-11-16
 
 - Add Microsoft Teams web caption capture on teams.microsoft.com, teams.cloud.microsoft and teams.live.com with strict host validation.

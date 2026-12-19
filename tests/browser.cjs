@@ -23,6 +23,24 @@ async function injectI18n(page){for(const file of ['i18n.js','i18n-ui.js','i18n-
  assert.equal(journal.count,1);assert.equal(journal.lastSequence,1);assert.equal(journal.partCount,1);assert.match(journal.text,/Alice: hello/);passed++;console.log('PASS durable IndexedDB acknowledgement and idempotent resend');
  await page.reload();
  assert.equal(await page.evaluate(async()=> (await (await import('./store.mjs')).getSession('test')).count),1);passed++;console.log('PASS persisted journal survives page reload');
+ const backlog=await page.evaluate(async()=>{
+  const store=await import('./store.mjs'),id='batch-export';
+  await store.createSession({id,folder:'MeetScribe/batch',status:'recording',createdAt:new Date().toISOString()});
+  for(let i=0;i<11;i++)await store.writeFile(id,'images/'+i+'.png','data:image/png;base64,YQ==','image/png',true);
+  await store.finalizeSession(id,{reason:'complete'});
+  const preview=await store.sessionPreview(id),ids=[],sizes=[];
+  for(let i=0;i<20;i++){
+   const batch=await store.nextExportBatch(id);
+   if(!batch.length)break;
+   sizes.push(batch.length);
+   for(const file of batch){ids.push(file.id);await store.markExported(file,{id:ids.length,filename:file.name});}
+  }
+  return {ids,sizes,images:preview.images.length,pending:(await store.getSession(id)).pendingExports};
+ });
+ assert.equal(backlog.images,6);assert.equal(backlog.pending,0);
+ assert.equal(new Set(backlog.ids).size,15);assert.equal(backlog.ids.at(-1),'batch-export/finished.json');
+ assert.ok(Math.max(...backlog.sizes)<=4);
+ passed++;console.log('PASS cursor preview and bounded export backlog with completion marker last');
  const downloads=await page.evaluate(async()=>{
   const {exportFile}=await import('./downloads.mjs');const s=await import('./store.mjs');
   const file=(await s.pendingFiles('test')).find(x=>x.name.includes('captions/'));
@@ -245,13 +263,21 @@ with zipfile.ZipFile(sys.argv[1], 'r') as zf:
  await ui.evaluate(()=>window.failCaption=false);
  await ui.getByRole('button',{name:'Thử lưu và tiếp tục',exact:true}).click();
  await ui.waitForFunction(()=>persisted.some(e=>e.text==='Pending recovery 100'));
+ await ui.evaluate(()=>cmd('inspect'));
+ await ui.locator('meetscribe-toolbar').locator('#mark').click();
+ assert.equal(await ui.evaluate(()=>persisted.filter(e=>e.text==='Pending recovery 100').length),1,'Retry does not duplicate the last caption');
  assert.equal(await ui.getByRole('button',{name:'Dừng và lưu',exact:true}).isVisible(),true);
  passed++;console.log('PASS transient message failure retains caption queue and supports resume');
  await ui.evaluate(()=>{const slide=document.createElement('div');slide.id='slide';slide.textContent='Shared slide';slide.style.cssText='position:fixed;right:5px;top:120px;width:100px;height:80px;background:green';document.body.append(slide);});
  await ui.getByRole('button',{name:'Vùng share',exact:true}).click();await ui.locator('#slide').hover();await ui.locator('#slide').click();
  await ui.waitForFunction(()=>document.querySelector('meetscribe-toolbar').shadowRoot.getElementById('message').textContent.includes('Đã chọn vùng share'));
  await ui.locator('#slide').evaluate(el=>el.remove());
- await ui.evaluate(()=>cmd('status',{session:{id:'ui',status:'recording',visual:'ready',count:5,images:1,createdAt:new Date().toISOString()}}));
+ // The retry belongs to the second session. A delayed status from the
+ // first meeting must not drive the current toolbar.
+ await ui.evaluate(async()=>{
+  const {sid}=await cmd('inspect');
+  await cmd('status',{session:{id:sid,status:'recording',visual:'ready',count:5,images:1,createdAt:new Date().toISOString()}});
+ });
  assert.match(await ui.locator('meetscribe-toolbar').evaluate(el=>el.shadowRoot.getElementById('message').textContent),/Mất vùng share/);
  passed++;console.log('PASS removed share region prompts reselection while captions continue');
  await ui.evaluate(()=>window.invalid=true);
@@ -277,7 +303,34 @@ with zipfile.ZipFile(sys.argv[1], 'r') as zf:
  await visual.evaluate(()=>pendingStart);
  assert.equal(await visual.evaluate(()=>trackStops),1);
  assert.equal(await visual.locator('video').evaluate(el=>el.srcObject===null),true);
- passed++;console.log('PASS Stop during pending media start prevents late stream/sampler attachment');await visual.close();
+ passed++;console.log('PASS Stop during pending media start prevents late stream/sampler attachment');
+ const failedStart=await visual.evaluate(async()=>{
+  let timers=0;
+  const set=window.setInterval;
+  window.setInterval=(fn,delay)=>{if(delay===15000)timers++;return set(fn,delay);};
+  chrome.runtime.sendMessage=async()=>{throw Error('inspect failed');};
+  const previous=releaseMedia;
+  const start=vcmd('start',{streamId:'second'});
+  while(previous===releaseMedia)await new Promise(resolve=>setTimeout(resolve,1));
+  releaseMedia();
+  const result=await start;
+  return {ok:result.ok,timers,trackStops,detached:document.querySelector('video').srcObject===null};
+ });
+ assert.deepEqual(failedStart,{ok:false,timers:0,trackStops:2,detached:true});
+ passed++;console.log('PASS failed first sample releases media without leaking an interval');
+ await visual.evaluate(()=>{
+  HTMLMediaElement.prototype.play=()=>new Promise(resolve=>window.finishPlay=resolve);
+  window.releaseMedia=null;
+  window.startWhilePlaying=vcmd('start',{streamId:'third'});
+ });
+ await visual.waitForFunction(()=>typeof releaseMedia==='function');
+ await visual.evaluate(()=>releaseMedia());
+ await visual.waitForFunction(()=>typeof finishPlay==='function');
+ await visual.evaluate(()=>vcmd('stop',{final:true}));
+ assert.equal(await visual.evaluate(()=>document.querySelector('video').srcObject===null&&trackStops===3),true);
+ assert.equal(await visual.evaluate(async()=>{finishPlay();return (await startWhilePlaying).ok;}),false);
+ assert.equal(await visual.evaluate(()=>trackStops),3);
+ passed++;console.log('PASS Stop during play detaches the video immediately and releases the track once');await visual.close();
  const media=await browser.newPage();await media.goto(base+'/library.html');await media.setContent('<video id=source muted playsinline></video>');
  await media.evaluate(()=>{
   window.mediaHandlers=[];window.captured=[];window.visualEvents=[];
@@ -296,7 +349,16 @@ with zipfile.ZipFile(sys.argv[1], 'r') as zf:
  await media.waitForFunction(()=>captured.length===1);
  const crop=await media.evaluate(async()=>{const img=new Image();img.src=captured[0].data;await img.decode();const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);return {w:img.width,h:img.height,pixel:[...ctx.getImageData(Math.floor(img.width/2),Math.floor(img.height/2),1,1).data],context:captured[0].event.captionContext};});
  assert.equal(crop.w,160);assert.equal(crop.h,180);assert.ok(crop.pixel[1]>240&&crop.pixel[0]<10&&crop.pixel[2]<10&&crop.pixel[3]===255);assert.match(crop.context,/Caption near/);
- await media.evaluate(()=>mcmd('mark'));assert.equal(await media.evaluate(()=>captured.length),1);
+ const duplicate=await media.evaluate(async()=>{
+  const create=document.createElement.bind(document);
+  let canvases=0;
+  document.createElement=(name,...args)=>{if(name==='canvas')canvases++;return create(name,...args);};
+  try{
+   await mcmd('mark');
+   return {canvases,count:captured.length,bytes:captured[0].bytes,actual:atob(captured[0].data.split(',')[1]).length};
+  }finally{document.createElement=create;}
+ });
+ assert.equal(duplicate.count,1);assert.equal(duplicate.canvases,0);assert.equal(duplicate.actual,duplicate.bytes);
  await media.evaluate(()=>mcmd('stop'));assert.equal(await media.evaluate(()=>sourceStream.getTracks()[0].readyState),'ended');
  passed++;console.log('PASS real synthetic video crop saves selected ROI + caption context, deduplicates identical mark, stops tracks');await media.close();
  const zoom=await browser.newPage();await zoom.goto(base+'/library.html');await zoom.setContent('<html lang="vi"><body><div id="meeting-app"><div class="live-transcription-subtitle__box">Bao: Zoom caption đầu tiên</div></div></body></html>');

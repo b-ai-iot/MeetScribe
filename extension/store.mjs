@@ -60,6 +60,14 @@ export function saveImage(id,{name,data,bytes,event}){return mutate(id,(tx,s)=>{
  s.images++;s.imageTimes.push(now);s.imageBytes+=bytes;return {images:s.images,imageBytes:s.imageBytes};
 });}
 export async function pendingFiles(id){return request((await database()).transaction('files').objectStore('files').index('pending').getAll([id,0]));}
+// Keep a failed export backlog bounded, even when it contains many PNGs.
+// A marker may sort before images in the index. Only export it on its own
+// when a fresh query confirms that all other files have been acknowledged.
+export async function nextExportBatch(id){
+ const index=(await database()).transaction('files').objectStore('files').index('pending');
+ const batch=await request(index.getAll([id,0],4));
+ return batch.length>1?batch.filter(file=>file.id!==id+'/finished.json'):batch;
+}
 export async function allSessionFiles(id){
  const db=await database();
  return new Promise((resolve,reject)=>{
@@ -69,6 +77,40 @@ export async function allSessionFiles(id){
   const req=store.getAll(range);
   req.onsuccess=()=>resolve(req.result||[]);
   req.onerror=()=>reject(req.error);
+ });
+}
+const encoder=new TextEncoder();
+function fileBytes({data,isDataURL}){
+ if(typeof data!=='string')return data?.byteLength??0;
+ if(!isDataURL||!data.startsWith('data:'))return encoder.encode(data).length;
+ const comma=data.indexOf(',');
+ if(comma===-1)return 0;
+ const padding=data.endsWith('==')?2:data.endsWith('=')?1:0;
+ return Math.max(0,Math.floor((data.length-comma-1)*.75)-padding);
+}
+
+// Cursor iteration avoids retaining every caption and image just to render
+// the inspector. No schema migration is needed for existing recordings.
+export async function sessionPreview(id){
+ const db=await database();
+ const range=IDBKeyRange.bound(id+'/',id+'/\uffff');
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('files','readonly');
+  const req=tx.objectStore('files').openCursor(range);
+  const images=[];
+  let backupBytes=0;
+  tx.onabort=()=>reject(tx.error||messageError('system.journalAborted'));
+  req.onerror=()=>reject(req.error);
+  req.onsuccess=()=>{
+   const cursor=req.result;
+   if(!cursor){resolve({backupBytes,images});return;}
+   const file=cursor.value;
+   backupBytes+=fileBytes(file);
+   if(images.length<6&&file.isDataURL&&typeof file.data==='string'&&file.data.startsWith('data:image/')){
+    images.push({name:file.name.split('/').pop(),data:file.data});
+   }
+   cursor.continue();
+  };
  });
 }
 export async function readSessionFilesBounded(id, maxBytes = 500 * 1024 * 1024){
@@ -87,23 +129,11 @@ export async function readSessionFilesBounded(id, maxBytes = 500 * 1024 * 1024){
     return;
    }
    const f=cursor.value;
-   let fileBytes=0;
-   if(typeof f.data==='string'){
-    if(f.isDataURL&&f.data.startsWith('data:')){
-     const comma=f.data.indexOf(',');
-     const b64=comma===-1?'':f.data.slice(comma+1);
-     fileBytes=Math.floor(b64.length*0.75);
-    } else {
-     fileBytes=new TextEncoder().encode(f.data).length;
-    }
-   } else if(f.data?.byteLength!==undefined){
-    fileBytes=f.data.byteLength;
-   }
-   if(totalBytes+fileBytes>maxBytes){
-    reject(messageError('system.archiveSize',{actual:Math.round((totalBytes+fileBytes)/(1024*1024)),limit:Math.round(maxBytes/(1024*1024))}));
+   totalBytes+=fileBytes(f);
+   if(totalBytes>maxBytes){
+    reject(messageError('system.archiveSize',{actual:Math.round(totalBytes/(1024*1024)),limit:Math.round(maxBytes/(1024*1024))}));
     return;
    }
-   totalBytes+=fileBytes;
    files.push(f);
    cursor.continue();
   };
@@ -162,23 +192,8 @@ export async function deleteSession(id){
 }
 
 export async function sessionBackupBytes(id, existingFiles=null){
- const files=existingFiles || await allSessionFiles(id);
- let bytes=0;
- for(const f of files){
-  if(!f.data)continue;
-  if(typeof f.data==='string'){
-   if(f.isDataURL&&f.data.startsWith('data:')){
-    const comma=f.data.indexOf(',');
-    const b64=comma===-1?'':f.data.slice(comma+1);
-    bytes+=Math.floor(b64.length*0.75);
-   } else {
-    bytes+=new TextEncoder().encode(f.data).length;
-   }
-  } else if(f.data.byteLength!==undefined){
-   bytes+=f.data.byteLength;
-  }
- }
- return bytes;
+ if(existingFiles)return existingFiles.reduce((sum,file)=>sum+fileBytes(file),0);
+ return (await sessionPreview(id)).backupBytes;
 }
 
 export async function saveDirectoryHandle(handle,id=crypto.randomUUID()){

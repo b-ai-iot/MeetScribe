@@ -316,3 +316,16 @@ test('library store: readSessionFilesBounded / sessionFilesForExport enforces si
   const boundedFiles = await store.readSessionFilesBounded(sidLarge, 100000);
   assert.equal(boundedFiles.length, allFiles.length);
 });
+
+test('preview retains six images, counts all bytes and excludes other sessions',async()=>{
+ const sid='preview-scope';
+ await store.createSession({id:sid,folder:'MeetScribe/test',status:'recording'});
+ const initial=await store.sessionBackupBytes(sid);
+ const text='Họp thứ tư';
+ await store.writeFile(sid,'captions/a.jsonl',text);
+ for(let i=0;i<9;i++) await store.writeFile(sid,'images/'+i+'.png','data:image/png;base64,YQ==','image/png',true);
+ const summary=await store.sessionPreview(sid);
+ assert.equal(summary.backupBytes,initial+new TextEncoder().encode(text).length+9);
+ assert.deepEqual(summary.images.map(img=>img.name),['0.png','1.png','2.png','3.png','4.png','5.png']);
+ assert.deepEqual(await store.sessionPreview('no-match'),{backupBytes:0,images:[]});
+});

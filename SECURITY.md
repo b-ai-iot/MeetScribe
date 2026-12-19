@@ -16,7 +16,7 @@ For ordinary non-sensitive bugs, use the bilingual [issue form](https://github.c
 
 ## Boundaries
 
-The extension does not upload captured content or use AI API credentials. It uses active-tab access instead of broad production host permissions and requests no audio in its optional tab video stream. This reduces some exposure; it does not eliminate device, browser, meeting-page or export-sharing risks.
+The extension does not upload captured content or use AI API credentials. By default, MeetScribe uses temporary access when you click the icon. Automatic opening requires optional access to your selected platforms. It requests no audio in its optional tab video stream. This reduces some exposure; it does not eliminate device, browser, meeting-page or export-sharing risks.
 
 Shadow DOM provides style isolation, not a security boundary against the meeting page. Captions originate in page DOM and are not authenticated evidence. Backups are local browser data, not application-level encrypted storage. User-selected folders may be cloud-synced. See the privacy guide for whole-tab in-memory capture, retained comparison frames and deletion behavior.
 

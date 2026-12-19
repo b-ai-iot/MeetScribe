@@ -4,6 +4,8 @@
 
 MeetScribe stores captured data locally and does not include telemetry, analytics, an AI API client or an upload backend. This describes the extension's behavior, not the network activity of Chrome, your meeting provider, a synced folder or a tool you later use to process exports.
 
+Initially no platforms are selected. Automatic recording is preselected when first configuring automatic opening. Existing 1.8 users who already selected sites must enable recording separately. Once saved, any recognized meeting on the selected platforms can begin recording when captions contain text. Disable the option to prevent future automatic starts. Click **Stop and save** to end an active recording.
+
 ## What is collected
 
 - Text snapshots of the native caption container you selected or the extension detected, with observation timestamps. Visible speaker names may be part of the raw text; the structured `speaker` field is currently `null`.
@@ -23,10 +25,11 @@ The extension loads its own packaged assets and does not send captured content t
 
 ## Chrome permissions
 
-The production [manifest](../../extension/manifest.json) requests no broad host permissions.
+By default, MeetScribe uses temporary access when you click the icon. Automatic opening requires optional access to your selected platforms.
 
 | Permission | How MeetScribe uses it |
 | --- | --- |
+| `optional_host_permissions` | Google Meet (`meet.google.com`), Zoom (`*.zoom.us`, `*.zoom.com`), Teams (`teams.microsoft.com`, `teams.cloud.microsoft`, `teams.live.com`) |
 | `activeTab` | Temporary access after the user invokes the extension on a supported meeting tab |
 | `scripting` | Inject collector/detector code and inspect the supported meeting frame |
 | `tabCapture` | Obtain a temporary tab video stream for optional selected-region screenshots |
@@ -36,7 +39,7 @@ The production [manifest](../../extension/manifest.json) requests no broad host 
 | `unlimitedStorage` | Request expanded extension storage; this does not prevent user deletion, disk failures or every form of data loss |
 | `storage` | Persist UI preferences in `chrome.storage.local`; directory handles and their identifiers are in IndexedDB |
 
-Automated smoke tests add specific Meet/Zoom host grants to a disposable extension copy and route those URLs to synthetic fixtures. These grants are not added to the production manifest.
+Site access covers the selected domains, including Zoom subdomains. The toolbar opens automatically only on recognized meeting pages. Uncheck a platform and save to release access. Tests pre-grant sites to a disposable extension copy on synthetic meeting pages.
 
 ## Storage, retention and deletion
 

@@ -8,7 +8,7 @@ This guide provides diagnostic solutions for common caption detection, screen ca
 
 ## 1. Caption & Meeting Detection
 
-### Issue: The toolbar displays "Bật phụ đề cuộc họp, kiểm tra vùng caption rồi bắt đầu" and does not record
+### The toolbar shows “Turn on captions” or “Multiple regions”
 - **Cause:** Live closed captions are not turned on, or the meeting platform changed its caption DOM container.
 - **Solution:**
   1. Ensure native captions are turned on:

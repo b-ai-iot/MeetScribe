@@ -23,6 +23,14 @@ Trước khi bật MeetScribe, bạn phải bật tính năng phụ đề trực
 ### Bước 2: Mở thanh điều khiển
 Bấm vào biểu tượng **MeetScribe** trên thanh tiện ích Chrome. Nút nổi gọn xuất hiện trên tab họp. Chạm nút (hoặc nhấn Enter/Space khi đang focus) để mở bảng thao tác. Mặc định mới là thu gọn; lựa chọn mở rộng đã lưu rõ ràng trước đó được giữ lại. Nút vẫn hiện khi bảng đang mở.
 
+Vào **Cài đặt → Tự mở khi vào họp**, chọn nền tảng và đánh dấu **Tự ghi khi phụ đề có nội dung**. Bấm **Lưu cài đặt**, cấp quyền truy cập trang nếu Chrome hỏi rồi tải lại tab họp. Bật CC trong cuộc họp. MeetScribe tự ghi khi có chữ trong vùng phụ đề. Bỏ dấu chọn tự ghi nếu bạn chỉ muốn mở thanh công cụ.
+
+Chế độ tự ghi tiếp tục tìm vùng phụ đề ngay cả khi cuộc họp bắt đầu muộn. Khi có nhiều vùng, bấm **Vùng caption** rồi chọn đúng khung chữ. MeetScribe tự ghi từ khung đã chọn khi có nội dung. Kiểm tra trạng thái **Đang ghi**. Sau khi bấm **Dừng và lưu**, bạn có thể bấm **Bắt đầu ghi** để ghi tiếp hoặc tải lại trang để bật lại tự ghi.
+
+Khi dùng thủ công, MeetScribe viền xanh vùng phụ đề trong hai giây và thử tìm lại trong khoảng 30 giây. Nếu chưa thấy phụ đề, bật **CC** và chờ có người nói. Nếu cần, bấm **Vùng caption** rồi chọn đúng khung. Bấm **Bắt đầu ghi** khi sẵn sàng.
+
+Nhấp chuột phải vào biểu tượng MeetScribe và chọn **Tùy chọn** để mở Cài đặt. Tải lại các tab họp đang mở sau khi lưu. Với Teams, nếu cuộc gọi dùng chung trang với chat, tiện ích tìm dấu hiệu cuộc gọi khi trang tải hoặc đổi địa chỉ hay tiêu đề. Nếu nút nổi chưa hiện hoặc cần chụp vùng chia sẻ, hãy bấm biểu tượng MeetScribe trên Chrome. Để tắt tự mở, bỏ chọn nền tảng rồi lưu lại.
+
 ### Bước 3: Các nút điều khiển trên thanh nổi
 
 Giao diện hỗ trợ tiếng Việt và tiếng Anh. Bảng dưới đối chiếu hai nhãn cho cùng một thao tác:
