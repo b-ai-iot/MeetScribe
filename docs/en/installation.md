@@ -59,9 +59,9 @@ If you want to create a clean zip archive for distribution or offline installati
    *(Or run directly: `python3 tools/package.py`)*
 3. The script generates:
    ```text
-   dist/MeetScribe-1.6.0.zip
+   dist/MeetScribe-1.9.0.zip
    ```
-4. Extract `MeetScribe-1.6.0.zip` to your desired location. It contains a self-contained `MeetScribe/` folder with `manifest.json`.
+4. Extract `MeetScribe-1.9.0.zip` to your desired location. It contains a self-contained `MeetScribe/` folder with `manifest.json`.
 5. Follow steps 2–5 above, pointing **Load unpacked** to the extracted `MeetScribe/` folder.
 
 ---
@@ -81,7 +81,7 @@ When you load MeetScribe, Chrome registers the permissions declared in [`extensi
 | `unlimitedStorage` | Requests expanded local storage; it does not prevent user deletion, disk failure or every form of data loss. |
 | `storage` | Stores UI preferences in chrome.storage.local. Directory handles and their active identifiers are stored in IndexedDB. |
 
-> **Host Permissions Note:** The production extension includes **zero broad host permissions** (no `<all_urls>`, `*://*/*`, or wildcards). The test suite includes a temporary test-only copy with specific Meet/Zoom host grants, with those URLs routed to synthetic fixtures during Playwright smoke tests.
+> By default, MeetScribe uses temporary access when you click the icon. Automatic opening requires optional access to your selected platforms. [Permission details](privacy.md)
 
 ---
 

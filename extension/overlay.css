@@ -42,6 +42,8 @@ h2 {font-size:calc(var(--font-size)*.86);line-height:1.5;font-weight:400;color:v
 .tools button {min-width:0;justify-content:flex-start;text-align:left;padding:8px 12px;line-height:1.4;color:#e0e2f5}
 .tools button>svg:first-child {color:var(--accent)}
 .tools button>svg:last-child:not(:first-child) {margin-left:auto;width:14px;height:14px;color:var(--muted)}
+#caption[data-needed] {color:#ffe0c6;background:#ffd0a714;box-shadow:inset 3px 0 #ffd0a7}
+#captionHint {color:#ffe0c6;font-size:min(12px,calc(var(--font-size)*.79));padding-left:14px;white-space:nowrap}
 .tools button[aria-pressed=true] {background:#b8aaff16;box-shadow:inset 3px 0 var(--accent);color:#ddd4ff}
 .operation {padding:12px 16px;border-top:1px solid var(--line);background:#ffffff03}
 .statusline {display:flex;align-items:center;gap:8px;line-height:1.4}

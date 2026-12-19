@@ -2,7 +2,8 @@ import {t,messageError,errorMessage,loadLanguage,watchLanguage,getMessages} from
 import {VERSION,isSupportedMeeting,meetingPlatform,sessionFolder,validEntries} from './model.mjs';
 import * as store from './store.mjs';
 import {exportFile} from './downloads.mjs';
-import {getSettings} from './settings.mjs';
+import {getSettings,SETTING_KEYS} from './settings.mjs';
+import {autoRoute,origins,normalizePlatforms} from './auto-open.mjs';
 import {exportFileToDirectory,getStoredDirectoryInfo,writeToDirectoryHandle} from './destination.mjs';
 import {buildSessionArchive} from './archive.mjs';
 import {ended} from './visual.mjs';
@@ -91,24 +92,30 @@ export async function exportSession(id){
     }
    }
    while(true){
-   const files=await store.pendingFiles(id);if(!files.length)break;
-   // Completion marker is exported after all caption/image/event files.
-   files.sort((a,b)=>(a.id===id+'/finished.json'?1:0)-(b.id===id+'/finished.json'?1:0));
-   for(const file of files){
-    if(isCustom)await exportFileToDirectory(file,dirHandle);
-    else await exportFile(file,chrome.downloads);
-   }
+    const files=await store.nextExportBatch(id);
+    if(!files.length)break;
+    for(const file of files){
+     if(isCustom)await exportFileToDirectory(file,dirHandle);
+     else await exportFile(file,chrome.downloads);
+    }
    }
    const s=await store.getSession(id);await publish(s);return s;
   }catch(e){const s=await store.patchSession(id,{exportError:errorMessage(e),exportErrorCode:knownErrorCode(e.code),exportErrorParams:knownErrorCode(e.code)?e.params||{}:null});await publish(s);throw e;}
  })().finally(()=>exportLocks.delete(id));exportLocks.set(id,job);return job;
 }
 const scheduleExport=id=>exportSession(id).catch(()=>{});
-async function start(tab){return commands.run(tab.id,'start',async()=>{
+async function start(tab,automatic){return commands.run(tab.id,'start',async()=>{
  const current=await active(tab.id);if(current)return current;
- const check=await content(tab.id,'inspect');if(!check?.captionAvailable)throw messageError('system.captionRequired');
+ const check=await content(tab.id,'inspect');
+ const ready=automatic?check?.pendingCaption:check?.captionAvailable;
+ if(!ready)throw messageError('system.captionRequired');
  const id=crypto.randomUUID(),title=(tab.title||t('system.meeting')).replace(/^(?:Meet|Zoom|Microsoft Teams|Teams)\s*[-–—]\s*/,'').trim();
  const currentSettings=await getSettings();
+ if(automatic){
+  const route=autoRoute(tab.url);
+  if(!route||!currentSettings.autoRecord||!currentSettings.autoOpen.includes(route.platform)||
+     !await chrome.permissions.contains({origins:origins[route.platform]}))throw messageError('system.authorizedTabs');
+ }
  const isCustom=currentSettings.destination==='customDirectory';
  const activeDestId=isCustom?await store.getActiveDirectoryHandleId():null;
  if(isCustom&&!activeDestId){
@@ -191,10 +198,7 @@ async function receive(msg,sender){
    return {deleted:true,sid:s.id};
   }
   if(msg.type==='session-details'){
-   const files=await store.allSessionFiles(s.id);
-   const bytes=await store.sessionBackupBytes(s.id,files);
-   const images=files.filter(f=>f.isDataURL&&typeof f.data==='string'&&f.data.startsWith('data:image/')).slice(0,6);
-   return {session:s,backupBytes:bytes,images:images.map(img=>({name:img.name.split('/').pop(),data:img.data})),captionTail:s.captionTail||null};
+   return {session:s,...await store.sessionPreview(s.id),captionTail:s.captionTail||null};
   }
   if(msg.type==='export-zip'){
    let targetSession=s;
@@ -240,7 +244,7 @@ async function receive(msg,sender){
  if(!tab||!isSupportedMeeting(sender.url)||!isSupportedMeeting(tab.url))throw messageError('system.authorizedTabs');
  if(msg.type==='open-library'){await chrome.tabs.create({url:chrome.runtime.getURL('library.html')});return {};}
  if(msg.type==='open-settings'){if(chrome.runtime.openOptionsPage)await chrome.runtime.openOptionsPage();else await chrome.tabs.create({url:chrome.runtime.getURL('settings.html')});return {};}
- if(msg.type==='start'){const current=await active(tab.id);if(current&&(sender.frameId??0)!==(current.frameId??0))throw messageError('system.frameMismatch');frameRoutes.set(tab.id,sender.frameId??0);return {session:await publicState(await start(tab))};}
+ if(msg.type==='start'){const current=await active(tab.id);if(current&&(sender.frameId??0)!==(current.frameId??0))throw messageError('system.frameMismatch');frameRoutes.set(tab.id,sender.frameId??0);return {session:await publicState(await start(tab,msg.automatic===true))};}
  let s=msg.sid?await store.getSession(msg.sid):await active(tab.id);
  if(s&&(s.tabId!==tab.id||s.url!==tab.url||(s.frameId??0)!==(sender.frameId??0)))throw messageError('system.sourceMismatch');
  if(msg.type==='status')return {session:await publicState(s)};
@@ -273,9 +277,41 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
  if(msg?.scope!=='meetscribe'||msg.target!=='worker')return;
  receive(msg,sender).then(data=>reply({ok:true,...data})).catch(e=>reply({ok:false,error:errorMessage(e),errorCode:knownErrorCode(e.code),errorParams:knownErrorCode(e.code)?e.params||{}:null}));return true;
 });
-chrome.tabs.onRemoved.addListener(id=>{frameRoutes.delete(id);active(id).then(s=>s&&stop(s,'meeting-tab-closed',true)).catch(()=>{});});
-chrome.tabs.onUpdated.addListener((id,change)=>{
- if(change.status==='loading')active(id).then(s=>s&&stop(s,'meeting-page-navigation',true)).catch(()=>{});
+// The site grant exposes a URL only for approved origins. No global tabs
+// permission, polling, caption collection or capture grant is needed here.
+const openingTabs=new Map();
+async function autoOpen(id,url,route){
+ if(openingTabs.get(id)===url)return;
+ openingTabs.set(id,url);
+ try{
+  const key=SETTING_KEYS.autoOpen;
+  const prefs=await chrome.storage.local.get([key]);
+  if(!normalizePlatforms(prefs[key]).includes(route.platform))return;
+  if(!await chrome.permissions.contains({origins:origins[route.platform]}))return;
+  if(openingTabs.get(id)!==url||(await chrome.tabs.get(id)).url!==url)return;
+  const frameId=await installToolbar(chrome,id,route);
+  if(frameId!==null&&openingTabs.get(id)===url)frameRoutes.set(id,frameId);
+ }finally{
+  if(openingTabs.get(id)===url)openingTabs.delete(id);
+ }
+}
+chrome.tabs.onRemoved.addListener(id=>{
+ openingTabs.delete(id);frameRoutes.delete(id);
+ active(id).then(s=>s&&stop(s,'meeting-tab-closed',true)).catch(()=>{});
+});
+chrome.tabs.onUpdated.addListener((id,change,tab)=>{
+ if(change.status==='loading'){
+  openingTabs.delete(id);
+  active(id).then(s=>s&&stop(s,'meeting-page-navigation',true)).catch(()=>{});
+  return;
+ }
+ if(tab?.status!=='complete'||!tab.url)return;
+ if(change.status!=='complete'&&!change.url&&!change.title)return;
+ const route=autoRoute(tab.url);
+ if(!route)return;
+ // A Teams call can replace chat in the same shell without a URL change.
+ if(change.status!=='complete'&&!change.url&&!route.requireCall)return;
+ autoOpen(id,tab.url,route).catch(()=>{/* Tab closed, navigated or permission revoked. Manual open remains available. */});
 });
 chrome.runtime.onInstalled.addListener(()=>chrome.alarms.create('export-retry',{periodInMinutes:1}));
 chrome.runtime.onStartup.addListener(()=>{

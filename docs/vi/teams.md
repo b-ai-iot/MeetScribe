@@ -8,7 +8,7 @@ MeetScribe 1.6.0 bổ sung Teams web trong Chrome máy tính. Tiện ích đọc
 
 1. Mở Teams tại `https://teams.microsoft.com`, `https://teams.cloud.microsoft` hoặc `https://teams.live.com` trong Chrome rồi tham gia cuộc họp bằng trình duyệt.
 2. Trên thanh họp, mở **More → Language and speech → Show live captions** hoặc **Turn on live captions**. Tên nút có thể khác theo phiên bản và ngôn ngữ Teams. Chọn ngôn ngữ đang nói trong Teams.
-3. Bấm biểu tượng MeetScribe đã ghim, mở capsule nổi và chọn **Bắt đầu ghi**.
+3. Nếu đã bật tự mở và tự ghi cho Teams, kiểm tra trạng thái **Đang ghi** khi có phụ đề. Nếu dùng thủ công, bấm biểu tượng MeetScribe, mở thanh nổi và chọn **Bắt đầu ghi**.
 4. MeetScribe tìm toàn bộ khung caption Teams. Nếu chưa nhận được, chọn **Vùng caption** rồi chọn phần phụ đề đang hiển thị, gồm tên người nói nếu có; tránh chọn chat hoặc danh sách người tham gia.
 5. Nếu cần ảnh trình chiếu, chọn **Vùng share** rồi chọn đúng vùng slide. Bấm **Đánh dấu** ở mốc quan trọng. Ảnh được lấy mẫu và lọc trùng nên có thể bỏ lỡ slide chuyển quá nhanh.
 6. Chọn **Dừng và lưu**, kiểm tra phiên trong **Thư viện** rồi tải ZIP. Metadata ghi `platform: "teams"`; caption và timestamp quan sát giữ định dạng hiện có.

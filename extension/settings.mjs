@@ -1,6 +1,9 @@
+import {normalizePlatforms} from './auto-open.mjs';
 import {normalizeLanguage} from './i18n.mjs';
 
 export const DEFAULT_SETTINGS = Object.freeze({
+  autoOpen: Object.freeze([]),
+  autoRecord: true,
   opacity: 96,
   fontSize: 14,
   toolbarPosition: null,
@@ -12,6 +15,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
 export const SETTINGS_KEY = 'meetscribe_settings';
 
 export const SETTING_KEYS = Object.freeze({
+  autoOpen: 'meetscribe_setting_autoOpen',
+  autoRecord: 'meetscribe_setting_autoRecord',
   opacity: 'meetscribe_setting_opacity',
   fontSize: 'meetscribe_setting_fontSize',
   toolbarPosition: 'meetscribe_setting_toolbarPosition',
@@ -49,6 +54,11 @@ export function validateSettings(input = {}) {
   const destination = source.destination === 'customDirectory' ? 'customDirectory' : 'downloads';
 
   return {
+    autoOpen: normalizePlatforms(source.autoOpen),
+    // Existing 1.8 site grants only covered opening the toolbar.
+    autoRecord: source.autoRecord === undefined
+      ? !normalizePlatforms(source.autoOpen).length && DEFAULT_SETTINGS.autoRecord
+      : source.autoRecord === true,
     opacity,
     fontSize,
     toolbarPosition,
@@ -92,6 +102,8 @@ export async function getSettings(storageApi) {
   const legacy = data[SETTINGS_KEY] && typeof data[SETTINGS_KEY] === 'object' ? data[SETTINGS_KEY] : {};
 
   const raw = {
+    autoOpen: data[SETTING_KEYS.autoOpen],
+    autoRecord: data[SETTING_KEYS.autoRecord],
     opacity: data[SETTING_KEYS.opacity] ?? legacy.opacity ?? DEFAULT_SETTINGS.opacity,
     fontSize: data[SETTING_KEYS.fontSize] ?? legacy.fontSize ?? DEFAULT_SETTINGS.fontSize,
     toolbarPosition: data[SETTING_KEYS.toolbarPosition] !== undefined ? data[SETTING_KEYS.toolbarPosition] : (legacy.toolbarPosition !== undefined ? legacy.toolbarPosition : DEFAULT_SETTINGS.toolbarPosition),
@@ -109,6 +121,9 @@ export async function saveSettings(patch, storageApi) {
   }
   const storage = resolveStorage(storageApi);
   const toStore = {};
+
+  if ('autoRecord' in patch) toStore[SETTING_KEYS.autoRecord] = patch.autoRecord === true;
+  if ('autoOpen' in patch) toStore[SETTING_KEYS.autoOpen] = normalizePlatforms(patch.autoOpen);
 
   if ('opacity' in patch) {
     const clamped = typeof patch.opacity === 'number' && Number.isFinite(patch.opacity)
@@ -160,6 +175,8 @@ export async function resetSettings(storageApi) {
   const storage = resolveStorage(storageApi);
   const defaults = { ...DEFAULT_SETTINGS };
   const toStore = {
+    [SETTING_KEYS.autoOpen]: defaults.autoOpen,
+    [SETTING_KEYS.autoRecord]: defaults.autoRecord,
     [SETTING_KEYS.opacity]: defaults.opacity,
     [SETTING_KEYS.fontSize]: defaults.fontSize,
     [SETTING_KEYS.toolbarPosition]: defaults.toolbarPosition,

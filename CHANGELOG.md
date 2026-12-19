@@ -2,6 +2,37 @@
 
 [Tiếng Việt](CHANGELOG.vi.md) · [README](README.md)
 
+## 1.9.0 — 2026-12-19
+
+**Automatic captions on Google Meet, Zoom web and Microsoft Teams web**
+
+1. Go to **Settings → Open automatically in meetings**. Choose platforms, check **Start recording when captions contain text** and click **Save settings**. Chrome requests access only to the selected platforms.
+2. Reload any open meeting tabs and turn on captions (CC). MeetScribe waits for text, keeps the first line during startup and shows **Recording**. If several regions match, click **Caption region** to choose one.
+3. Click **Stop and save** to finish. Automatic recording stays off on that page until you reload it.
+
+**Upgrading** · Opening remains manual until you select a platform. If you enabled automatic opening in 1.8, enable recording separately and save.
+
+**Performance and reliability since 1.6.0**
+
+- Reduce toolbar updates, speed up slide comparison and limit memory use during previews and exports.
+- Avoid duplicate captions after a retry. Ignore delayed export notifications when switching meetings in the same tab.
+
+## 1.8.0 — 2026-12-19
+
+- Add **Open automatically in meetings** in Settings. Enable Google Meet, Zoom web or Microsoft Teams web independently and grant access to the selected sites. All three are off by default.
+- Open the toolbar and find captions on recognized meeting pages. Recording still requires **Start recording**.
+
+## 1.7.0 — 2026-12-19
+
+- Detect and outline the caption region on open. Prompt users to turn on captions and select a region if detection fails or multiple regions match.
+- Keep a visible manual selection across toolbar opens. Recording still requires **Start recording**.
+
+## 1.6.1 — 2026-12-19
+
+- Reduce image comparison work on long slide histories and reuse a thumbnail canvas. Encode selected PNGs asynchronously.
+- Release capture resources on cancellation or failure and avoid duplicate captions after retry.
+- Reduce repeated caption discovery and toolbar updates. Bound preview and export memory use while keeping the completion marker last.
+
 ## 1.6.0 — 2026-11-16
 
 - Add Microsoft Teams web caption capture on teams.microsoft.com, teams.cloud.microsoft and teams.live.com with strict host validation.

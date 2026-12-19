@@ -23,6 +23,14 @@ Before starting MeetScribe, you must activate the meeting platform's native live
 ### Step 2: Open the Toolbar
 Click the **MeetScribe** icon on your Chrome extensions toolbar. A compact floating button appears over your meeting tab. Click it (or press Enter/Space while focused) to open the controls. Fresh preferences start compact; an explicitly saved expanded preference is retained. The 232 × 60 capsule stays connected to its action menu when open. Secondary counters, storage paths and reset-position controls are under **Details**. During region selection the toolbar hides and a separate cancel strip remains.
 
+Go to **Settings → Open automatically in meetings**, select platforms and check **Start recording when captions contain text**. Click **Save settings**, grant site access if prompted and reload the meeting tab. Enable captions in the meeting. MeetScribe starts recording when caption text appears. Uncheck automatic recording to open only the toolbar.
+
+Automatic recording keeps looking for captions even if the meeting starts late. If multiple regions match, click **Caption region** and select the correct one. Recording starts when it contains text. Look for **Recording** in the toolbar. After **Stop and save**, click **Start recording** to restart manually or reload the page to rearm automatic recording.
+
+In manual mode, MeetScribe outlines the caption region in green for two seconds and retries discovery for about 30 seconds. Turn on **CC** and wait for someone to speak. If needed, click **Caption region** and select the visible captions. Click **Start recording** when ready.
+
+Right-click the MeetScribe icon and choose **Options** to open Settings. Reload existing meeting tabs after saving. For Teams calls sharing a page with chat, MeetScribe checks for call controls when the page loads or its address or title changes. If the button is missing or you need shared-region screenshots, click the MeetScribe icon in Chrome. To turn automatic opening off, uncheck the platform and save again.
+
 ### Step 3: Floating Toolbar Controls
 
 The toolbar supports Vietnamese and English. The reference below maps both labels to the same action:

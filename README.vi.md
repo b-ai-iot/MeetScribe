@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/b-ai-iot/MeetScribe/actions/workflows/ci.yml"><img src="https://github.com/b-ai-iot/MeetScribe/actions/workflows/ci.yml/badge.svg" alt="CI status" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/Giấy_phép-MIT-blue.svg" alt="Giấy phép: MIT" /></a>
-  <a href="CHANGELOG.vi.md"><img src="https://img.shields.io/badge/phiên_bản-1.6.0-green.svg" alt="Phiên bản 1.6.0" /></a>
+  <a href="CHANGELOG.vi.md"><img src="https://img.shields.io/badge/phiên_bản-1.9.0-green.svg" alt="Phiên bản 1.9.0" /></a>
   <a href="docs/vi/installation.md"><img src="https://img.shields.io/badge/Chrome-116%2B-orange.svg" alt="Chrome 116+" /></a>
 </p>
 
@@ -57,7 +57,7 @@ MeetScribe là tiện ích mở rộng Chrome độc lập, ưu tiên lưu trữ
 
 ## Bắt đầu nhanh
 
-Tải `MeetScribe-1.6.0.zip` và `SHA256SUMS.txt` tại [release mới nhất](https://github.com/b-ai-iot/MeetScribe/releases/latest). [Kiểm tra checksum](docs/vi/releasing.md#kiểm-tra-file-tải-về), giải nén rồi tải thư mục `MeetScribe/` tại `chrome://extensions/` với chế độ dành cho nhà phát triển. Chưa phân phối qua Chrome Web Store.
+Tải tệp ZIP MeetScribe theo phiên bản và `SHA256SUMS.txt` tại [release mới nhất](https://github.com/b-ai-iot/MeetScribe/releases/latest). [Kiểm tra checksum](docs/vi/releasing.md#kiểm-tra-file-tải-về), giải nén rồi tải thư mục `MeetScribe/` tại `chrome://extensions/` với chế độ dành cho nhà phát triển. Chưa phân phối qua Chrome Web Store.
 
 Hoặc cài trực tiếp từ mã nguồn:
 
@@ -73,11 +73,13 @@ Hoặc cài trực tiếp từ mã nguồn:
 4. **Ghim và sử dụng:**
    Ghim **MeetScribe** (phần tên phụ theo ngôn ngữ Chrome) lên thanh tiện ích Chrome. Mở một tab Google Meet, Zoom web hoặc Microsoft Teams web, bật phụ đề và bấm biểu tượng MeetScribe để mở thanh điều khiển nổi.
 
+Vào **Cài đặt → Tự mở khi vào họp**, chọn nền tảng và đánh dấu **Tự ghi khi phụ đề có nội dung**. Bấm **Lưu cài đặt**, cấp quyền truy cập trang nếu Chrome hỏi rồi tải lại tab họp. Bật CC trong cuộc họp. MeetScribe tự ghi khi có chữ trong vùng phụ đề. Bỏ dấu chọn tự ghi nếu bạn chỉ muốn mở thanh công cụ.
+
 Để đóng gói tệp ZIP cục bộ khớp với thông tin phiên bản của kho mã nguồn:
 ```bash
 npm run package
 ```
-Lệnh sẽ tạo tệp `dist/MeetScribe-1.6.0.zip` chứa thư mục `MeetScribe/` kèm tệp `manifest.json`.
+Lệnh sẽ tạo tệp `dist/MeetScribe-1.9.0.zip` chứa thư mục `MeetScribe/` kèm tệp `manifest.json`.
 
 ---
 

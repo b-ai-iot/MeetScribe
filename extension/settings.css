@@ -8,3 +8,12 @@ main{max-width:1560px}header{margin-bottom:28px}#settingsForm{min-width:0;scroll
 @media(max-width:850px){.settings-workbench{grid-template-columns:1fr;gap:20px}.appearance-preview{position:static;max-width:none}.preview-description{max-width:540px}.preview-container{min-height:510px}.preview-notice{text-align:center}.language-row{flex-direction:row}.language-row>div{max-width:430px}.save-area{gap:16px}.actions{gap:6px}.actions button{padding:9px 10px}}
 @media(max-width:600px){header{margin-bottom:24px}.settings-workbench{gap:16px}.preference-group{padding:20px 0}.preference-group h2{font-size:17px}.language-row{flex-direction:column;gap:12px}#languageInput{width:100%}.language-row>div{max-width:none}.appearance-preview{display:block;padding:18px}.preview-container{min-height:526px;padding:118px 10px 22px}.preview-description{margin-bottom:16px}.preview-notice{text-align:center;margin-top:14px}.preview-panel{padding:12px}.preview-menu-footer{gap:6px;font-size:11px}.radio-option{padding:13px}.dest-details{padding:14px}.dest-details button{max-width:100%;text-align:left}.range-labels{font-size:11px;gap:8px}.save-area{align-items:stretch;gap:12px;flex-direction:column;padding:12px 0 16px;min-height:110px}.actions{justify-content:space-between}.actions button{padding:9px 11px;min-width:0;font-size:12px}.actions .btn-primary{flex:1;max-width:170px}.form-status{font-size:12px}.status-banner{font-size:12px}.preferences-column :where(input,button,select){scroll-margin-bottom:190px}}
 @media(prefers-reduced-motion:reduce){.status-banner.show,#customDirSection{animation:none}.save-area,.radio-option{transition:none}}
+
+.auto-sites{display:flex;flex-wrap:wrap;gap:8px}
+.auto-sites .radio-option{align-items:center;gap:9px;min-height:46px;font-weight:550;font-size:14px;padding:10px 13px;flex:1 0 auto}
+.auto-record{margin-top:10px}
+.auto-record .radio-title,.auto-record .radio-desc{display:block;line-height:1.5}
+.auto-sites input,.auto-record input{margin:0;accent-color:var(--accent);width:18px;height:18px}
+.auto-record input{flex:none;align-self:flex-start;margin-top:2px}
+.auto-open .auto-note{font-size:13px;margin:12px 0 0}
+@media(max-width:500px){.auto-sites{display:grid;grid-template-columns:1fr}}

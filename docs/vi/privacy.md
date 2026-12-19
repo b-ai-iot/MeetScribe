@@ -4,6 +4,8 @@
 
 MeetScribe lưu dữ liệu thu được tại máy, không tích hợp telemetry, analytics, API AI hoặc máy chủ nhận dữ liệu. Đây là mô tả hành vi của tiện ích, không phải hoạt động mạng của Chrome, nền tảng họp, thư mục đồng bộ hoặc công cụ bạn dùng để xử lý dữ liệu xuất về sau.
 
+Ban đầu chưa có nền tảng nào được chọn. Khi cấu hình tự mở lần đầu, ô tự ghi được đánh dấu sẵn. Nếu đã cho phép tự mở từ bản 1.8, bạn cần bật thêm ô này. Sau khi lưu, mọi trang họp được nhận diện trên các nền tảng đã chọn có thể tự ghi ngay khi phụ đề có nội dung. Tắt tùy chọn để ngăn các lần tự ghi tiếp theo. Bấm **Dừng và lưu** để kết thúc phiên đang ghi.
+
 ## Dữ liệu được thu
 
 - Snapshot văn bản trong khung phụ đề gốc do bạn chọn hoặc tiện ích nhận diện, kèm thời điểm quan sát. Tên người nói hiển thị có thể nằm trong văn bản thô; trường `speaker` có cấu trúc hiện luôn là `null`.
@@ -23,10 +25,11 @@ Tiện ích tải tài nguyên đóng gói của chính nó và không gửi n�
 
 ## Quyền Chrome
 
-[Manifest sản phẩm](../../extension/manifest.json) không yêu cầu quyền host diện rộng.
+Mặc định, MeetScribe dùng quyền tạm thời khi bạn bấm biểu tượng. Tự mở cần quyền tùy chọn cho nền tảng bạn chọn.
 
 | Quyền | Cách MeetScribe dùng |
 | --- | --- |
+| `optional_host_permissions` | Google Meet (`meet.google.com`), Zoom (`*.zoom.us`, `*.zoom.com`), Teams (`teams.microsoft.com`, `teams.cloud.microsoft`, `teams.live.com`) |
 | `activeTab` | Truy cập tạm sau khi người dùng gọi tiện ích trên tab họp được hỗ trợ |
 | `scripting` | Inject bộ thu/nhận diện và kiểm tra frame họp được hỗ trợ |
 | `tabCapture` | Lấy luồng video tab tạm để chụp ảnh vùng chọn khi bật tùy chọn này |
@@ -36,7 +39,7 @@ Tiện ích tải tài nguyên đóng gói của chính nó và không gửi n�
 | `unlimitedStorage` | Yêu cầu dung lượng mở rộng cho tiện ích; không ngăn người dùng xóa, lỗi đĩa hoặc mọi dạng mất dữ liệu |
 | `storage` | Lưu giao diện bằng `chrome.storage.local`; directory handle và mã của chúng nằm trong IndexedDB |
 
-Smoke test thêm quyền host cụ thể của Meet/Zoom vào bản sao tiện ích tạm, rồi định tuyến URL sang trang demo. Không thêm các quyền này vào manifest sản phẩm.
+Các quyền này áp dụng cho cả tên miền đã chọn, kể cả tên miền con với Zoom. Tiện ích chỉ tự hiện trên trang được nhận diện là trang họp. Bỏ chọn rồi lưu để thu hồi quyền. Kiểm thử cấp sẵn quyền cho bản sao tiện ích trong hồ sơ tạm và dùng trang họp mô phỏng.
 
 ## Lưu trữ, giữ dữ liệu và xóa
 

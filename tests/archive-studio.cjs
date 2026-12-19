@@ -32,6 +32,9 @@ const http=require('node:http'),fs=require('node:fs/promises'),path=require('nod
   assert.equal(await page.locator('.session').count(),1,'Only selected session has an inspector');
   assert.equal(await page.locator('.session-row[aria-pressed="true"]').getAttribute('data-sid'),'latest','Latest matching session is selected despite unsorted worker response');
   assert.deepEqual(await page.evaluate(()=>calls.filter(c=>c.type==='session-details').map(c=>c.sid)),['latest'],'Details are fetched only for selection');
+  await page.locator('#searchInput').fill((await page.locator('.session-row[data-sid="latest"] .index-title').textContent()).slice(0,3));
+  await page.locator('#clearSearch').click();
+  assert.equal(await page.evaluate(()=>calls.filter(c=>c.type==='session-details').length),1,'Filtering without changing selection keeps the pending preview');
   await page.locator('.session-row[data-sid="old"]').click();
   await page.evaluate(()=>resolveDetails('latest','STALE EXCERPT'));
   assert.equal(await page.locator('.preview-text').count(),0,'Late details cannot populate another selected inspector');

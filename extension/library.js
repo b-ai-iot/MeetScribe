@@ -19,8 +19,23 @@ const sessionStates = new Map();
 const statusMap = {recording:'ui.recording',stopping:'ui.stopping',completed:'ui.completed',interrupted:'ui.interrupted'};
 const isActive = s => ['recording', 'stopping'].includes(s.status);
 const needsAttention = s => Boolean(s.exportError || s.pendingExports || s.status === 'interrupted');
-const number = n => new Intl.NumberFormat(getLocale()).format(n || 0);
-const date = s => new Date(s.createdAt).toLocaleString(getLocale(), {year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+let formatters;
+function formats() {
+  const locale = getLocale();
+  if (formatters?.locale !== locale) {
+    formatters = {
+      locale,
+      number: new Intl.NumberFormat(locale),
+      date: new Intl.DateTimeFormat(locale, {year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})
+    };
+  }
+  return formatters;
+}
+const number = n => formats().number.format(n || 0);
+const date = s => {
+  const time = Date.parse(s.createdAt);
+  return Number.isFinite(time) ? formats().date.format(time) : '';
+};
 const label = (key, params = {}) => () => t(key, typeof params === 'function' ? params() : params);
 function localized(node, draw, attribute = 'textContent') {
   const entries = localizedNodes.get(node) || {};
@@ -45,7 +60,7 @@ function refreshLanguage(language) {
 }
 watchLanguage(refreshLanguage);
 function stateFor(id) {
-  if (!sessionStates.has(id)) sessionStates.set(id, {destination:'default',busy:new Set(),zipPhase:'',error:null,details:null});
+  if (!sessionStates.has(id)) sessionStates.set(id, {destination:'default',busy:new Set(),zipPhase:'',error:null});
   return sessionStates.get(id);
 }
 async function command(type, data = {}) {
@@ -110,7 +125,7 @@ function selectSession(id, {open = false} = {}) {
   renderSelected();
   if (open && narrow.matches) inspector.querySelector('.session-title')?.focus({preventScroll:true});
 }
-function renderIndex() {
+function renderIndex(refreshDetails = false) {
   const focusedRowId = document.activeElement?.classList.contains('session-row') ? document.activeElement.dataset.sid : null;
   const sessions = filteredSessions();
   const previousSelectedId = selectedId;
@@ -142,7 +157,8 @@ function renderIndex() {
     meta.append(el('span', needsAttention(s) ? label('ui.attentionFilter') : statusLabel(s), 'row-status ' + (needsAttention(s) ? 'warning' : isActive(s) ? 'success' : '')));
     row.append(meta); row.onclick = () => selectSession(s.id, {open:true}); list.append(row);
   }
-  renderSelected(); pruneLabels();
+  if (refreshDetails || previousSelectedId !== selectedId || !selectedCard(selectedId)) renderSelected();
+  pruneLabels();
   if (focusedRowId) {
     const rows = [...list.querySelectorAll('.session-row')];
     const row = rows.find(node => node.dataset.sid === focusedRowId) || rows.find(node => node.dataset.sid === selectedId);
@@ -207,7 +223,6 @@ function renderSelected() {
   const cardError = el('p', '', 'meta warning error-text card-error'); cardError.hidden = true; cardError.setAttribute('role','alert'); info.append(cardError);
   const detailsBox = el('div', undefined, 'session-details-box');
   detailsBox.append(el('p', label('ui.loadingDetails'), 'details-loading')); info.append(detailsBox);
-  if (state.details) renderDetails(snapshot, state.details, detailsBox);
   const storage = el('section', undefined, 'storage-receipt');
   const storageTop = el('div', undefined, 'storage-receipt-top'); const destination = custom ? label('ui.localDestination', () => ({name:s.destinationName || t('ui.chosenFolder')})) : label('ui.downloadsDestination');
   const receiptText = el('div'); receiptText.append(el('p', destination, 'meta dest-meta'));
@@ -247,10 +262,10 @@ function renderSelected() {
   card.append(tools); inspector.append(card); syncOperationState(s.id); pruneLabels();
   command('session-details', {sid:s.id}).then(details => {
     if (generation !== detailsGeneration || selectedId !== s.id || !detailsBox.isConnected) return;
-    state.details = details; renderDetails(snapshot, details, detailsBox); pruneLabels();
+    renderDetails(snapshot, details, detailsBox); pruneLabels();
   }).catch(error => {
     if (generation !== detailsGeneration || selectedId !== s.id || !detailsBox.isConnected) return;
-    if (!state.details) {detailsBox.replaceChildren(el('p', errorLabel('ui.libraryReadError', error), 'meta warning'));}
+    detailsBox.replaceChildren(el('p', errorLabel('ui.libraryReadError', error), 'meta warning'));
   });
 }
 async function loadAndRender() {
@@ -258,7 +273,7 @@ async function loadAndRender() {
   try {
     const result = await command('list'); if (generation !== listGeneration) return;
     allSessions = [...(result.sessions || [])].sort((a,b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0));
-    renderIndex();
+    renderIndex(true);
   } catch (error) {if (generation === listGeneration) localized(message, errorLabel('ui.libraryReadError', error));}
 }
 searchInput.addEventListener('input', () => {searchTerm = searchInput.value; clearSearchBtn.hidden = !searchTerm; renderIndex();});

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   findCaptionContainer,
+  hasCaptionContent,
   rankCaptionCandidates,
   isExclusionElement,
   isElementVisible,
@@ -584,4 +585,25 @@ test('captions: Teams hidden captions and caption-shaped chat content do not aut
  const chat=new MockElement({attributes:{'role':'log','aria-label':'Meeting chat'}});
  chat.append(new MockElement({attributes:{'data-tid':'closed-caption-renderer'},innerText:'Not live captions'}));doc.body.append(hidden,chat);
  assert.equal(findCaptionContainer(doc).container,null);
+});
+
+test('caption discovery shares role queries and measures overlapping candidates once',()=>{
+ const doc=createMockDocument();
+ const el=new MockElement({attributes:{'aria-label':'Captions','aria-live':'polite'},innerText:'Hello'});
+ doc.body.appendChild(el);
+ let reads=0;
+ const queries=[];
+ el.getBoundingClientRect=()=>{reads++;return el._rect;};
+ const query=doc.querySelectorAll;
+ doc.querySelectorAll=selector=>{queries.push(selector);return query(selector);};
+ const result=rankCaptionCandidates(doc);
+ assert.deepEqual(queries.filter(q=>q.includes('[role="log"]')),['[role="log"]']);
+ assert.equal(reads,1);
+ assert.equal(result.length,1);
+ assert.equal(result[0].score,100);
+});
+
+test('automatic recording requires caption text, not a control or empty placeholder',()=>{
+ for(const text of ['', '   ', '…', '\u200b', 'CC','Captions\nWaiting for someone to speak…','Bật phụ đề','Đang chờ người nói','Live captions will appear here.'])assert.equal(hasCaptionContent(text),false,text);
+ for(const text of ['Xin chào', 'OK', '7', 'こんにちは', 'Captions\nWe are ready'])assert.equal(hasCaptionContent(text),true,text);
 });

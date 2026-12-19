@@ -8,7 +8,7 @@
  if(prior?.valid())return;
  const recovered=prior?.dispose()||[];
  let caption=null,share=null,captionSource='auto',observer=null,picker=null,session=null,running=false,starting=false,stopping=false,lost=false;
- let buffer=recovered,sequence=0,last='',flushTimer=null,flight=null,healthBusy=false,pendingBytes=0;
+ let buffer=recovered,sequence=0,last='',flushTimer=null,flight=null,healthBusy=false,pendingBytes=recovered.reduce((n,e)=>n+e.text.length*2,0);
  let host=null,root=null,collapsed=true,notice='',noticeKind='info',healthTimer,refreshPicker=null;
  const visible = el => {
   if (globalThis.__meetScribeCaptions?.isElementVisible) {
@@ -57,34 +57,117 @@
    if(!result?.ok)throw Error(result?.errorCode||result?.error||result?.message?i18n.errorMessage(result):t('noAcknowledgement'));return result;
   }catch(e){if(/context invalidated/i.test(e.message)){lost=true;clearInterval(healthTimer);fault(t('reloaded'));}throw e;}
  }
+ // Only auto-mounted, explicitly selected platforms can arm this watcher.
+ // Never re-arm after a session, a failed start or a user stop on this page.
+ let autoRecord=false,autoBlocked=false,waitingObserver=null,firstCaption=null;
+ function canAutoStart(){
+  return autoRecord&&!autoBlocked&&!session&&!buffer.length&&!running&&!starting&&!stopping&&!picker&&connected()&&host?.isConnected;
+ }
+ function checkFirstCaption(){
+  if(!canAutoStart())return;
+  if(!visible(caption)){previewCaption();render();return;}
+  const text=caption.innerText?.trim();
+  if(!text||text.length>2000000||!globalThis.__meetScribeCaptions?.hasCaptionContent(text))return;
+  // The widget may have been repurposed or a second one may have appeared.
+  if(captionSource==='auto'&&discover().container!==caption){previewCaption();render();return;}
+  startRecording({text,timestamp:new Date().toISOString()});
+ }
+ function waitForCaption(){
+  if(!canAutoStart()||!caption)return;
+  waitingObserver=new MutationObserver(checkFirstCaption);
+  waitingObserver.observe(caption,{subtree:true,characterData:true,childList:true});
+  // Meeting apps can swap the complete widget while waiting for speech.
+  if(caption.parentElement)waitingObserver.observe(caption.parentElement,{childList:true});
+  checkFirstCaption();
+ }
+ function startRecording(first=null){
+  if(starting||running||stopping||lost||picker||buffer.length)return;
+  return action(async()=>{
+   if(!first)previewCaption(0,true);
+   if(!caption){$('caption').focus({preventScroll:true});return;}
+   starting=true;
+   waitingObserver?.disconnect();clearTimeout(previewTimer);
+   firstCaption=first;
+   render();
+   try{
+    const result=await send('start',{automatic:!!first});
+    setSession(result.session);
+   }catch(error){
+    autoBlocked=true;
+    throw error;
+   }finally{starting=false;firstCaption=null;}
+  });
+ }
+ let preview=null,previewTimer=null,removeOutline=null;
+ const retryDelays=[1000,2000,4000,8000,15000];
+ function clearPreview(){
+  waitingObserver?.disconnect();waitingObserver=null;
+  clearTimeout(previewTimer);previewTimer=null;
+  removeOutline?.();removeOutline=null;preview=null;
+ }
+ function outlineCaption(duration=2000){
+  removeOutline?.();
+  removeOutline=globalThis.__meetScribeCaptions?.highlightCaptionRegion?.(caption,duration);
+ }
+ function previewCaption(attempt=0,manualStart=false){
+  if(running||picker||lost||stopping||['recording','stopping'].includes(session?.status))return;
+  const previous=preview;
+  clearPreview();
+  if(captionSource==='manual'&&visible(caption)){
+   preview='manual';
+  }else{
+   const result=discover();
+   captionSource='auto';caption=result.container;preview=result.status;
+  }
+  if(caption){
+   outlineCaption();
+   if(!manualStart)waitForCaption();
+  }else if(canAutoStart()||attempt<retryDelays.length){
+   // Keep looking for late CC in automatic mode. Manual previews back off
+   // and stop after 30 seconds. Neither observes the full meeting subtree.
+   previewTimer=setTimeout(()=>{
+    previewTimer=null;
+    if(starting||picker||!host?.isConnected)return;
+    const before=preview;
+    previewCaption(attempt+1);
+    if(before!==preview)render();
+   },canAutoStart()?1500:retryDelays[attempt]);
+  }
+  if(previous!==preview&&noticeKind==='info')notice='';
+ }
  function discover(){
   if(globalThis.__meetScribeCaptions?.findCaptionContainer){
-   const res=globalThis.__meetScribeCaptions.findCaptionContainer(document);
-   return res.container;
+   return globalThis.__meetScribeCaptions.findCaptionContainer(document);
   }
-  return [...document.querySelectorAll('[data-tid="closed-caption-renderer-wrapper"],[data-tid="closed-caption-renderer"],#live-transcription-subtitle,.live-transcription-subtitle__box,.live-transcription-subtitle,.transcript-container__transcripts,.transcript-container,[role="log"][aria-label*="transcript" i],div[aria-label="Phụ đề"],div[aria-label="Captions"],[role="log"][aria-label*="caption" i]')].find(visible)||null;
+  const candidates=[...document.querySelectorAll('[data-tid="closed-caption-renderer-wrapper"],[data-tid="closed-caption-renderer"],#live-transcription-subtitle,.live-transcription-subtitle__box,.live-transcription-subtitle,.transcript-container__transcripts,.transcript-container,[role="log"][aria-label*="transcript" i],div[aria-label="Phụ đề"],div[aria-label="Captions"],[role="log"][aria-label*="caption" i]')].filter(el=>visible(el)&&!el.closest('button,[role="button"],[role="switch"],[role="menuitem"],[role="toolbar"]'));
+  const regions=candidates.filter(el=>!candidates.some(other=>other!==el&&other.contains(el)));
+  if(regions.length===1)return {container:regions[0],status:'found'};
+  return {container:null,status:regions.length?'ambiguous':'none'};
  }
  function reacquireIfNeeded(){
-  if(captionSource==='manual'){
-   return visible(caption)?caption:null;
-  }
   if(visible(caption))return caption;
-  const next=discover();
+  if(captionSource==='manual')return null;
+  const next=discover().container;
   if(next&&next!==caption){
    caption=next;captionSource='auto';
    if(running)bind(false);
   }
-  return visible(caption)?caption:null;
+  return next;
  }
  function snapshot(){
   if(!running)return;
-  if(!visible(caption))reacquireIfNeeded();
-  if(!visible(caption))return;
-  const text=caption.innerText?.trim();if(!text)return;if(text===last)return;
+  // Rebinding samples the replacement immediately, including during Stop.
+  if(!visible(caption)){reacquireIfNeeded();return;}
+  enqueueCaption(caption.innerText?.trim());
+ }
+ function enqueueCaption(text,timestamp){
+  if(!text||text===last)return;
   if(text.length>2000000||buffer.length>=20000||pendingBytes+text.length*2>128*1024*1024){fault(t('bufferLimit'));return;}
-  last=text;buffer.push({sequence:++sequence,timestamp:new Date().toISOString(),text,speaker:null});pendingBytes+=text.length*2;
+  last=text;buffer.push({sequence:++sequence,timestamp:timestamp??new Date().toISOString(),text,speaker:null});pendingBytes+=text.length*2;
+  // The in-flight drain loops until the queue is empty. Do not attach a
+  // new waiter (and error handler) for every mutation under backpressure.
   if(!flushTimer)flushTimer=setTimeout(()=>{flushTimer=null;flush().catch(e=>fault(e.message));},10000);
-  if(buffer.length>=100)flush().catch(e=>fault(e.message));
+  if(!flight&&buffer.length>=100)flush().catch(e=>fault(e.message));
  }
  function bind(resetLast=true){observer?.disconnect();if(resetLast)last='';if(running&&caption){observer=new MutationObserver(snapshot);observer.observe(caption,{subtree:true,characterData:true,childList:true});snapshot();}}
  async function flush(){
@@ -95,11 +178,12 @@
     let size=0,n=0;while(n<Math.min(100,buffer.length)&&(n===0||size+buffer[n].text.length*2<8*1024*1024)){size+=buffer[n].text.length*2;n++;}
     const entries=buffer.slice(0,n);let ack,error;
     for(let attempt=0;attempt<3;attempt++){
-     try{ack=await send('caption',{entries});break;}catch(e){error=e;if(lost||!connected())break;await new Promise(r=>setTimeout(r,500*(attempt+1)));}
+     try{ack=await send('caption',{entries});break;}catch(e){error=e;if(lost||!connected()||attempt===2)break;await new Promise(r=>setTimeout(r,500*(attempt+1)));}
     }
     if(!ack)throw error;
     buffer.splice(0,entries.length);pendingBytes=Math.max(0,pendingBytes-size);
-    if(session)session.count=ack.count??session.count;render();
+    if(session)session.count=ack.count??session.count;
+    if(!buffer.length)render();
    }
   })();
   try{await flight;}finally{flight=null;}
@@ -110,7 +194,7 @@
   if(right<=x||bottom<=y)return null;
   return {x:x/innerWidth,y:y/innerHeight,w:(right-x)/innerWidth,h:(bottom-y)/innerHeight,key:share.tagName+':'+Math.round(r.width)+':'+Math.round(r.height),confirmedBy:'user-selection'};
  }
- function inspect(){reacquireIfNeeded();return {sid:session?.id,directChild:window.parent===window.top,sourcePath:location.origin+location.pathname,captionAvailable:visible(caption),shareAvailable:!!rectangle(),rect:rectangle()};}
+ function inspect(){const current=reacquireIfNeeded(),rect=rectangle();return {sid:session?.id,directChild:window.parent===window.top,sourcePath:location.origin+location.pathname,captionAvailable:!!current,pendingCaption:!!firstCaption,shareAvailable:!!rect,rect};}
  function pick(kind){
   picker?.();let target=null;
   const frame=document.createElement('div'),tip=document.createElement('div');
@@ -123,7 +207,11 @@
   const draw=()=>{if(!target)return;const r=target.getBoundingClientRect();Object.assign(frame.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});};
   const move=e=>{if(e.composedPath().includes(host)||e.composedPath().includes(tip))return;target=e.target;draw();};
   const wheel=e=>{e.preventDefault();if(target?.parentElement){target=target.parentElement;draw();}};
-  const cancelPick=()=>{cleanup();noticeKind='info';notice=t('pickCancelled');render();};
+  const cancelPick=()=>{
+   cleanup();noticeKind='info';notice=t('pickCancelled');
+   if(kind==='caption'&&preview&&!running)previewCaption();
+   render();
+  };
   const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();cancelPick();}};
   let cleaned=false;
   const cleanup=()=>{if(cleaned)return;cleaned=true;for(const [name,fn] of [['pointermove',move],['click',click],['keydown',key],['wheel',wheel]])document.removeEventListener(name,fn,true);frame.remove();tip.remove();picker=null;refreshPicker=null;render();if(host?.isConnected)$(collapsed?'compact':lost?'rescue':kind==='caption'?'caption':'share').focus({preventScroll:true});};
@@ -131,7 +219,12 @@
    if(e.composedPath().includes(host)||e.composedPath().includes(tip))return;
    e.preventDefault();e.stopImmediatePropagation();
    if(!target||target===document.body||target===document.documentElement){tipKey='pickSmaller';refreshPicker();return;}
-   if(kind==='caption'){caption=target;captionSource='manual';bind();cleanup();noticeKind='info';notice=t('captionSelected');render();}
+   if(kind==='caption'){
+    clearPreview();caption=target;captionSource='manual';
+    if(!running)preview='manual';
+    bind();cleanup();noticeKind='info';notice=running?t('captionChanged'):'';
+    outlineCaption();waitForCaption();render();
+   }
    else {share=target;cleanup();action(async()=>{if(!running)throw Error(t('startBeforeShare'));const result=await send('visual-start');setSession(result.session);notice=t('shareSelected');});}
   };
   cancel.onclick=cancelPick;
@@ -142,38 +235,47 @@
   notice=t('rescued',{count:buffer.length});render();
  }
  async function action(fn){try{notice='';noticeKind='info';await fn();}catch(e){if(!lost){notice=e.message;noticeKind='error';}}finally{render();}}
+ let renderedLanguage=null;
  function render(){
   if(!root)return;
+  // Read meeting geometry before writing to the toolbar's shadow tree.
+  const captionMissing=running&&!visible(caption),hasShare=!!rectangle();
+  const shareMissing=running&&session?.visual==='ready'&&!hasShare,imagesUnavailable=running&&session?.visual==='unavailable';
   host.hidden=!!picker;$('expanded').hidden=collapsed||!!picker;$('compact').hidden=!!picker;$('compact').setAttribute('aria-expanded',String(!$('expanded').hidden));
   $('start').hidden=running||stopping;$('stop').hidden=!running&&!stopping&&!['recording','stopping'].includes(session?.status);
   $('start').disabled=starting||stopping||lost||buffer.length>0&&!running;
   $('stop').disabled=stopping;
   $('retry').hidden=lost||running||!['recording','stopping'].includes(session?.status);$('retry').disabled=stopping;
-  i18n.applyTranslations(root);refreshPicker?.();
+  if(renderedLanguage!==i18n.getLanguage()){i18n.applyTranslations(root);renderedLanguage=i18n.getLanguage();refreshPicker?.();}
   $('startLabel').textContent=t(starting?'preparingEllipsis':'start');
   $('stopLabel').textContent=t(stopping?'savingEllipsis':'stop');
-  $('caption').disabled=lost||stopping;$('share').disabled=!running||stopping||lost;$('mark').disabled=!running||lost||stopping;
+  $('caption').disabled=lost||starting||stopping;$('share').disabled=!running||stopping||lost;$('mark').disabled=!running||lost||stopping;
   $('rescue').hidden=!notice&&!lost||buffer.length===0&&!lost;
-  const status=t(lost?'reconnect':notice&&noticeKind==='error'?'check':stopping?'saving':starting?'preparing':running?(visible(caption)?(session?.count?'recording':'waitingCaption'):'lostCaptionStatus'):session?.status==='completed'?'stopped':session?.status==='interrupted'?'interrupted':'ready');
+  const needsCaption=preview==='none'||preview==='ambiguous';
+  const waiting=canAutoStart()&&!!caption;
+  const previewStatus=waiting?'waitingCaption':{found:'captionFound',manual:'captionManual',none:'enableCaptions',ambiguous:'multipleCaptions'}[preview];
+  const status=t(lost?'reconnect':notice&&noticeKind==='error'?'check':stopping?'saving':starting?'preparing':running?(!captionMissing?(session?.count||last?'recording':'waitingCaption'):'lostCaptionStatus'):previewStatus?previewStatus:session?.status==='completed'?'stopped':session?.status==='interrupted'?'interrupted':'ready');
   $('status').textContent=status;$('compactText').textContent=status;
-  const captionMissing=running&&!visible(caption),shareMissing=running&&session?.visual==='ready'&&!rectangle(),imagesUnavailable=running&&session?.visual==='unavailable';
-  const errorState=lost||notice&&noticeKind==='error'||captionMissing||shareMissing||imagesUnavailable||session?.exportError;
+  $('captionHint').hidden=!needsCaption||starting||lost;
+  $('caption').toggleAttribute('data-needed',needsCaption||captionMissing);
+  const errorState=needsCaption||lost||notice&&noticeKind==='error'||captionMissing||shareMissing||imagesUnavailable||session?.exportError;
   $('dot').dataset.state=errorState?'error':running?'live':'idle';$('compactDot').dataset.state=$('dot').dataset.state;
   if(!lost&&!(notice&&noticeKind==='error')&&!captionMissing){
    if(shareMissing)$('compactText').textContent=t('lostShareStatus');
    else if(imagesUnavailable)$('compactText').textContent=t('visualUnavailableStatus');
    else if(session?.exportError&&!notice)$('compactText').textContent=t('check');
   }
-  const healthWarning=captionMissing?t('lostCaption'):shareMissing?t('lostShare'):imagesUnavailable?t('visualUnavailable'):'';
+  const previewHint=waiting?'autoWaiting':{found:'captionDetected',manual:'captionSelected',none:'chooseCaption',ambiguous:'ambiguousCaption'}[preview];
+  const healthWarning=needsCaption?t(previewHint):captionMissing?t('lostCaption'):shareMissing?t('lostShare'):imagesUnavailable?t('visualUnavailable'):'';
   const translatedNotice=i18n.translateMessage(notice);
-  $('message').textContent=(noticeKind==='error'&&notice?translatedNotice:healthWarning||translatedNotice)||t(running?(session?.visual==='unavailable'?'visualUnavailable':session?.visual==='ready'&&!rectangle()?'lostShare':session?.visual==='ready'?'visualReady':'captionOnly'):'initialHint');
+  $('message').textContent=(noticeKind==='error'&&notice?translatedNotice:healthWarning||translatedNotice)||t(running?(session?.visual==='unavailable'?'visualUnavailable':shareMissing?'lostShare':session?.visual==='ready'?'visualReady':'captionOnly'):previewHint||'initialHint');
   $('metrics').textContent=t('metrics',{captions:session?.count||0,images:session?.images||0});
   const isCustomDest=session?.destination==='customDirectory';
   const customTarget=session?.destinationName||t('selectedFolder');
   $('storage').textContent=session?.exportError?t('exportError'):session?.pendingExports?t('pendingExports',{count:session.pendingExports}):session?.count?(isCustomDest?t('exportedCustom',{folder:customTarget}):t('exportedDownloads')):(isCustomDest?t('saveCustom',{folder:customTarget}):t('saveDownloads'));
   $('path').textContent=session?.folder||t('defaultPath');
   $('title').textContent=session?.title||document.title.replace(/^(?:Meet|Zoom|Microsoft Teams|Teams)\s*[-–—]\s*/,'')||t('defaultTitle');$('title').title=$('title').textContent;
-  $('share').setAttribute('aria-pressed',String(!!rectangle()));$('clearShare').hidden=!share;
+  $('share').setAttribute('aria-pressed',String(hasShare));$('clearShare').hidden=!share;
   $('liveBadge').textContent=t('localBadge');
   $('message').dataset.state=errorState?'error':'info';
   $('saveSummary').textContent=session?.exportError?t('exportError'):session?.pendingExports?t('pendingExports',{count:session.pendingExports}):t(session?.count?'backedUp':'localOnly');
@@ -202,7 +304,10 @@
   const above=y-margin-gap,below=innerHeight-y-size-margin-gap;
   const upward=above>=below,available=Math.max(0,upward?above:below);
   panel.style.maxHeight=available+'px';
-  panel.style.top=(upward?-Math.min(panel.scrollHeight,available)-gap:size+gap)+'px';
+  // Anchor the adjacent edge so wrapped guidance and live font changes
+  // cannot shift the bottom controls behind the launcher.
+  panel.style.top=upward?'auto':size+gap+'px';
+  panel.style.bottom=upward?size+gap+'px':'auto';
   panel.style.setProperty('--menu-direction',upward?'6px':'-6px');
   panel.style.transformOrigin=`${x+capsuleWidth/2-(x+parseFloat(panel.style.left))}px ${upward?'bottom':'top'}`;
  }
@@ -210,7 +315,7 @@
   if(!root)return;
   const seconds=session?.createdAt?Math.max(0,Math.floor(((session.endedAt?Date.parse(session.endedAt):Date.now())-Date.parse(session.createdAt))/1000)):0;
   const elapsed=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
-  $('elapsed').textContent=elapsed;$('compactElapsed').textContent=elapsed;$('compactElapsed').hidden=!session;
+  $('elapsed').textContent=elapsed;$('compactElapsed').textContent=elapsed;$('compactElapsed').hidden=!session||!!preview;
   $('compact').setAttribute('aria-label',`${t($('expanded').hidden?'expand':'collapse')} · ${$('compactText').textContent}${session?' · '+elapsed:''}`);
  }
  let drag=null,suppressClick=false;
@@ -247,6 +352,7 @@
  }
  function dismissPanel(e){if(e.key==='Escape'&&root&&!collapsed&&!picker){e.preventDefault();e.stopPropagation();setCollapsed(true,true);}}
  function setCollapsed(value,focus=false){
+  if(!value&&preview&&!starting)previewCaption();
   collapsed=value;saveCollapsedState(value);render();
   if(focus)$(value?'compact':'collapse').focus({preventScroll:true});
  }
@@ -280,8 +386,15 @@
   savePreference({meetscribe_setting_collapsed:Boolean(val)});
  }
  let storageListener=null;
- function mount(css){
-  if(host){host.hidden=false;render();return;}
+ function mount(css,autoPlatform){
+  if(host){
+   host.hidden=false;
+   if(!picker&&!starting){
+    if(running){if(reacquireIfNeeded())outlineCaption();}
+    else previewCaption();
+   }
+   render();return;
+  }
   host=document.createElement('meetscribe-toolbar');host.style.cssText='position:fixed;width:60px;height:60px;z-index:2147483645;';const position=defaultPosition();host.style.left=position.x+'px';host.style.top=position.y+'px';
   root=host.attachShadow({mode:'open'});const style=document.createElement('style');style.textContent=css;root.append(style);
   const box=document.createElement('div');box.innerHTML=`
@@ -295,59 +408,71 @@
    <div class="recovery"><button id="retry" data-i18n="toolbar.retry" class="rescue" hidden>Thử lưu và tiếp tục</button><button id="rescue" class="rescue" hidden>${icon('download')} <span data-i18n="toolbar.rescue">Cứu caption đang chờ</span></button></div>
    <footer><button id="library" data-i18n-aria-label="toolbar.library" data-i18n-title="toolbar.library" aria-label="Thư viện phiên họp" title="Thư viện phiên họp">${icon('folder')}<span data-i18n="toolbar.libraryShort">Thư viện</span></button><button id="settings" data-i18n-aria-label="toolbar.settings" data-i18n-title="toolbar.settings" aria-label="Cài đặt MeetScribe" title="Cài đặt MeetScribe">${icon('settings')}<span data-i18n="toolbar.settingsShort">Cài đặt</span></button><button id="move" data-i18n-aria-label="toolbar.move" data-i18n-title="toolbar.moveHint" class="icon" aria-label="Di chuyển thanh điều khiển" title="Kéo hoặc dùng phím mũi tên để di chuyển">${icon('move')}</button></footer>
    <details id="details"><summary data-i18n="toolbar.details">Chi tiết</summary><div class="details-content"><span id="metrics">0 caption · 0 ảnh</span><span id="storage"></span><span id="path" data-i18n-title="toolbar.storageFolder" title="Thư mục lưu"></span><button id="resetPosition" class="reset-position" data-i18n="toolbar.resetPosition">Đặt lại vị trí</button><span class="move-help" data-i18n="toolbar.moveHint">Kéo hoặc dùng phím mũi tên để di chuyển</span></div></details>
-  </section><button id="compact" class="compact" aria-label="Mở rộng MeetScribe" aria-controls="expanded" aria-expanded="false" aria-describedby="launcherStatus">${brand('launcher')}<span id="launcherStatus" class="launcher-status"><span class="capsule-state"><span id="compactDot" class="dot" aria-hidden="true"></span><span id="compactText">Sẵn sàng</span></span><time id="compactElapsed" hidden>00:00</time></span><svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 14 5-5 5 5"/></svg></button>`;root.append(box);document.documentElement.append(host);
+  </section><button id="compact" class="compact" aria-label="Mở rộng MeetScribe" aria-controls="expanded" aria-expanded="false" aria-describedby="launcherStatus">${brand('launcher')}<span id="launcherStatus" class="launcher-status"><span class="capsule-state"><span id="compactDot" class="dot" aria-hidden="true"></span><span id="compactText">Sẵn sàng</span></span><span id="captionHint" data-i18n="toolbar.selectCaption" hidden></span><time id="compactElapsed" hidden>00:00</time></span><svg class="chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 14 5-5 5 5"/></svg></button>`;root.append(box);document.documentElement.append(host);
   $('details').ontoggle=()=>clamp();
   $('collapse').onclick=()=>setCollapsed(true,true);
   $('compact').onclick=e=>{if(suppressClick){suppressClick=false;if(e.detail!==0)return;}if(picker){picker();return;}setCollapsed(!collapsed,true);};
   window.addEventListener('keydown',dismissPanel);
   $('resetPosition').onclick=()=>{const position=defaultPosition();host.style.left=position.x+'px';host.style.top=position.y+'px';clamp();savePosition();$('compact').focus({preventScroll:true});};
-  $('start').onclick=()=>action(async()=>{
-   if(starting||running)return;starting=true;render();
-   try{caption=visible(caption)?caption:discover();if(!caption){pick('caption');throw Error(t('chooseCaption'));}
-    const result=await send('start');setSession(result.session);
-   }finally{starting=false;}
-  });
+  $('start').onclick=()=>startRecording();
   $('stop').onclick=()=>action(async()=>{if(stopping)return;stopping=true;render();try{const result=await send('stop');setSession(result.session);}finally{stopping=false;}});
   $('caption').onclick=()=>{
-   if(visible(caption)&&globalThis.__meetScribeCaptions?.highlightCaptionRegion){
-    globalThis.__meetScribeCaptions.highlightCaptionRegion(caption,2000);
-   }
+   waitingObserver?.disconnect();clearTimeout(previewTimer);previewTimer=null;
+   if(visible(caption))outlineCaption();
+   else removeOutline?.();
    pick('caption');
   };
   $('share').onclick=()=>pick('share');
   $('mark').onclick=()=>action(async()=>{snapshot();await flush();const result=await send('mark');notice=result.message;});
   $('clearShare').onclick=()=>action(async()=>{share=null;await send('clear-share');if(session)session.visual='not-selected';});
-  $('retry').onclick=()=>action(async()=>{await flush();if(session?.status==='recording'){running=true;bind();}notice=t('resumed');});
+  $('retry').onclick=()=>action(async()=>{await flush();if(session?.status==='recording'){running=true;bind(false);}notice=t('resumed');});
   $('settings').onclick=()=>action(()=>send('open-settings'));
   $('library').onclick=()=>action(()=>send('open-library'));$('rescue').onclick=rescue;
   bindMovement($('move'));bindMovement($('compact'));
   try{if(chrome?.storage?.local){
-   const load=()=>{chrome.storage.local.get(['meetscribe_settings','meetscribe_setting_opacity','meetscribe_setting_fontSize','meetscribe_setting_toolbarPosition','meetscribe_setting_collapsed','meetscribe_setting_language'],res=>{
+   const load=()=>{chrome.storage.local.get(['meetscribe_setting_autoOpen','meetscribe_setting_autoRecord','meetscribe_settings','meetscribe_setting_opacity','meetscribe_setting_fontSize','meetscribe_setting_toolbarPosition','meetscribe_setting_collapsed','meetscribe_setting_language'],res=>{
     const s={language:res.meetscribe_setting_language!==undefined?res.meetscribe_setting_language:res.meetscribe_settings?.language,opacity:res.meetscribe_setting_opacity??res.meetscribe_settings?.opacity,fontSize:res.meetscribe_setting_fontSize??res.meetscribe_settings?.fontSize,toolbarPosition:res.meetscribe_setting_toolbarPosition!==undefined?res.meetscribe_setting_toolbarPosition:res.meetscribe_settings?.toolbarPosition,collapsed:res.meetscribe_setting_collapsed??res.meetscribe_settings?.collapsed};
-    applyVisualSettings(s);render();
+    applyVisualSettings(s);
+    const enabled=!!autoPlatform&&res.meetscribe_setting_autoRecord===true&&
+     Array.isArray(res.meetscribe_setting_autoOpen)&&res.meetscribe_setting_autoOpen.includes(autoPlatform);
+    if(enabled!==autoRecord){
+     autoRecord=enabled;
+     if(host.isConnected&&!session&&!starting&&!picker&&!lost)previewCaption();
+    }
+    render();
    });};
    load();
    storageListener=(ch,a)=>{if(a==='local'&&Object.keys(ch).some(k=>k.startsWith('meetscribe_setting')))load();};
    chrome.storage.onChanged.addListener(storageListener);
   }}catch{}
-  caption=discover();render();
+  previewCaption();render();
  }
  const handler=(msg,sender,reply)=>{
   if(sender.id!==chrome.runtime.id||msg?.scope!=='meetscribe'||msg.target!=='content')return;
   (async()=>{
-   if(msg.type==='mount'){mount(msg.css);return {};}
+   if(msg.type==='mount'){mount(msg.css,msg.autoPlatform);return {};}
    if(msg.type==='inspect')return inspect();
    if(msg.type==='begin'){
     if(running&&session?.id===msg.session.id)return {};
     if(buffer.length)throw Error(t('rescueBeforeStart'));
-    setSession(msg.session,true);sequence=session.lastSequence||0;running=true;lost=false;notice='';last='';bind(true);render();return {};
+    clearPreview();setSession(msg.session,true);sequence=session.lastSequence||0;running=true;lost=false;notice='';last='';
+    // Preserve the triggering line across worker startup, then sample again.
+    if(firstCaption)enqueueCaption(firstCaption.text,firstCaption.timestamp);
+    bind(false);render();
+    if(firstCaption)flush().catch(e=>fault(e.message));
+    return {};
    }
-   if(msg.type==='end'){reacquireIfNeeded();snapshot();running=false;observer?.disconnect();picker?.();await flush();render();return {};}
-   if(msg.type==='status'){setSession(msg.session);if(!['recording','stopping'].includes(session?.status)){running=false;observer?.disconnect();}render();return {};}
+   if(msg.type==='end'){snapshot();running=false;observer?.disconnect();picker?.();await flush();render();return {};}
+   if(msg.type==='status'){
+    // Exports may finish after navigation and target the same tab/frame.
+    // Only begin can bind this document to a recording.
+    if(!session||session.id!==msg.session?.id)return {};
+    setSession(msg.session);
+    if(!['recording','stopping'].includes(session.status)){running=false;observer?.disconnect();}
+    render();return {};
+   }
    if(msg.type==='highlight-caption'){
-    if(visible(caption)&&globalThis.__meetScribeCaptions?.highlightCaptionRegion){
-     globalThis.__meetScribeCaptions.highlightCaptionRegion(caption,msg.durationMs||2000);
-    }
+    if(visible(caption))outlineCaption(msg.durationMs||2000);
     return {ok:true,captionAvailable:visible(caption)};
    }
    throw Error(t('unknownCommand'));
@@ -355,14 +480,23 @@
  };
  chrome.runtime.onMessage.addListener(handler);
  healthTimer=setInterval(()=>{
+  // If a previously detected widget disappears before Start, stop claiming
+  // it is ready. No full-page search is needed while the region stays valid.
+  if(!running&&preview&&caption&&!starting&&!picker&&!lost&&!visible(caption)){
+   previewCaption();render();
+  }
+  // CSS visibility may change without a text mutation.
+  if(caption&&canAutoStart())checkFirstCaption();
   if(!running||healthBusy||lost)return;healthBusy=true;
   const info=inspect();
   const texts=[...document.querySelectorAll('[role="status"],[role="alert"],[role="dialog"] h1,[role="dialog"] h2,[role="dialog"] p,.zm-modal-body,.zm-modal-body-title,h1,h2')].filter(el=>visible(el)&&el!==caption&&!caption?.contains(el)&&!el.contains(caption)&&!el.closest('meetscribe-toolbar')).map(el=>el.innerText?.trim()).filter(Boolean);
-  const hasLeave=[...document.querySelectorAll('button,[role="button"]')].some(el=>visible(el)&&/leave|rời khỏi|rời cuộc họp|kết thúc cuộc họp|end meeting/i.test(el.getAttribute('aria-label')||el.innerText||''));
+  const leavePattern=/leave|rời khỏi|rời cuộc họp|kết thúc cuộc họp|end meeting/i;
+  const hasLeave=texts.length>0&&[...document.querySelectorAll('button,[role="button"]')].some(el=>
+   leavePattern.test(el.getAttribute('aria-label')||el.innerText||'')&&visible(el));
   send('health',{...info,texts,hasLeave}).then(result=>{if(result.session)setSession(result.session);render();}).catch(e=>fault(e.message)).finally(()=>healthBusy=false);
  },5000);
- const clockTimer=setInterval(updateClock,1000);
+ const clockTimer=setInterval(()=>{if(running||stopping)updateClock();},1000);
  const resize=()=>clamp();window.addEventListener('resize',resize);
  const unload=e=>{if(running||buffer.length||stopping){e.preventDefault();e.returnValue='';}};window.addEventListener('beforeunload',unload);
- globalThis.__meetScribe={bootstrapReady:true,valid:connected,dispose(){clearInterval(healthTimer);clearInterval(clockTimer);clearTimeout(flushTimer);observer?.disconnect();picker?.();finishDrag(false);host?.remove();try{chrome.runtime.onMessage.removeListener(handler);}catch{}try{if(storageListener)chrome.storage.onChanged.removeListener(storageListener);}catch{}window.removeEventListener('keydown',dismissPanel);window.removeEventListener('resize',resize);window.removeEventListener('beforeunload',unload);return buffer;}};
+ globalThis.__meetScribe={bootstrapReady:true,valid:connected,dispose(){clearPreview();clearInterval(healthTimer);clearInterval(clockTimer);clearTimeout(flushTimer);observer?.disconnect();picker?.();finishDrag(false);host?.remove();try{chrome.runtime.onMessage.removeListener(handler);}catch{}try{if(storageListener)chrome.storage.onChanged.removeListener(storageListener);}catch{}window.removeEventListener('keydown',dismissPanel);window.removeEventListener('resize',resize);window.removeEventListener('beforeunload',unload);return buffer;}};
 })();
