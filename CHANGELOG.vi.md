@@ -4,9 +4,18 @@
 
 ## 1.9.0 — 2026-12-19
 
-- Thêm **Tự ghi khi phụ đề có nội dung** cho các nền tảng được chọn trong **Tự mở khi vào họp**. Nếu đã bật tự mở từ bản 1.8, hãy bật thêm tùy chọn tự ghi rồi lưu.
-- Tiếp tục chờ khi chưa có phụ đề. Giữ câu đầu trong lúc tạo phiên. Nếu có nhiều vùng, chọn đúng vùng để bắt đầu. **Dừng và lưu** ngăn tự ghi lại cho đến khi tải lại trang.
-- Bỏ qua thông báo lưu của phiên cũ khi chuyển sang cuộc họp mới trong cùng tab.
+**Tự ghi phụ đề trên Google Meet, Zoom web và Microsoft Teams web**
+
+1. Vào **Cài đặt → Tự mở khi vào họp**. Chọn nền tảng, đánh dấu **Tự ghi khi phụ đề có nội dung** rồi bấm **Lưu cài đặt**. Chrome chỉ hỏi quyền truy cập cho các nền tảng bạn chọn.
+2. Tải lại tab họp đang mở và bật phụ đề (CC). MeetScribe chờ đến khi có chữ, giữ câu đầu trong lúc tạo phiên và hiển thị **Đang ghi**. Nếu có nhiều vùng phù hợp, bấm **Vùng caption** để chọn đúng khung.
+3. Bấm **Dừng và lưu** để kết thúc phiên. MeetScribe sẽ không tự ghi lại trên trang này cho đến khi tải lại.
+
+**Khi nâng cấp** · Nếu chưa chọn nền tảng nào, bạn vẫn mở tiện ích thủ công. Nếu đã bật tự mở trong bản 1.8, hãy bật thêm tùy chọn tự ghi rồi lưu.
+
+**Hiệu năng và độ ổn định từ bản 1.6.0**
+
+- Giảm số lần cập nhật thanh công cụ, tối ưu so sánh slide và giới hạn bộ nhớ khi xem trước hoặc xuất tệp.
+- Tránh lặp phụ đề khi thử lưu lại. Bỏ qua thông báo lưu của phiên trước khi chuyển sang cuộc họp mới trong cùng tab.
 
 ## 1.8.0 — 2026-12-19
 

@@ -4,9 +4,18 @@
 
 ## 1.9.0 — 2026-12-19
 
-- Add **Start recording when captions contain text** for selected automatic meeting sites. Users who enabled toolbar opening in 1.8 must enable recording separately and save.
-- Wait for late captions and retain the first line during startup. If multiple regions match, select one to proceed. **Stop and save** prevents automatic restarts until the page reloads.
-- Ignore delayed export notifications from a previous meeting in the same tab.
+**Automatic captions on Google Meet, Zoom web and Microsoft Teams web**
+
+1. Go to **Settings → Open automatically in meetings**. Choose platforms, check **Start recording when captions contain text** and click **Save settings**. Chrome requests access only to the selected platforms.
+2. Reload any open meeting tabs and turn on captions (CC). MeetScribe waits for text, keeps the first line during startup and shows **Recording**. If several regions match, click **Caption region** to choose one.
+3. Click **Stop and save** to finish. Automatic recording stays off on that page until you reload it.
+
+**Upgrading** · Opening remains manual until you select a platform. If you enabled automatic opening in 1.8, enable recording separately and save.
+
+**Performance and reliability since 1.6.0**
+
+- Reduce toolbar updates, speed up slide comparison and limit memory use during previews and exports.
+- Avoid duplicate captions after a retry. Ignore delayed export notifications when switching meetings in the same tab.
 
 ## 1.8.0 — 2026-12-19
 
